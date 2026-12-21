@@ -3,6 +3,7 @@ import { connectDB, isMongoConfigured } from "@/lib/mongodb";
 import { SiteSettingModel } from "@/models/SiteSetting";
 import { siteConfig } from "@/lib/site-config";
 import { handleApiError, requireAdmin } from "@/lib/api-helpers";
+import { serverCache } from "@/lib/dsa-utils";
 
 function defaultSettings() {
   return {
@@ -23,24 +24,33 @@ export async function GET() {
       return NextResponse.json({ settings: defaultSettings() });
     }
 
+    const cached = serverCache.get("site:settings");
+    if (cached) {
+      return NextResponse.json({ settings: cached });
+    }
+
     await connectDB();
     const doc = await SiteSettingModel.findOne({ key: "main" }).lean();
 
+    const settingsPayload = {
+      siteName: doc?.siteName || siteConfig.name,
+      tagline: doc?.tagline || siteConfig.tagline,
+      teacherName: doc?.teacherName || siteConfig.teacherName,
+      whatsappDisplay: doc?.whatsappDisplay || siteConfig.whatsappDisplay,
+      adsenseEnabled:
+        doc?.adsenseEnabled !== undefined
+          ? doc.adsenseEnabled
+          : siteConfig.adsense.enabled,
+      adsensePublisherId:
+        doc?.adsensePublisherId || siteConfig.adsense.publisherId,
+      apkUrl: doc?.apkUrl || siteConfig.apkUrl,
+      apkVersion: doc?.apkVersion || siteConfig.apkVersion,
+    };
+
+    serverCache.set("site:settings", settingsPayload);
+
     return NextResponse.json({
-      settings: {
-        siteName: doc?.siteName || siteConfig.name,
-        tagline: doc?.tagline || siteConfig.tagline,
-        teacherName: doc?.teacherName || siteConfig.teacherName,
-        whatsappDisplay: doc?.whatsappDisplay || siteConfig.whatsappDisplay,
-        adsenseEnabled:
-          doc?.adsenseEnabled !== undefined
-            ? doc.adsenseEnabled
-            : siteConfig.adsense.enabled,
-        adsensePublisherId:
-          doc?.adsensePublisherId || siteConfig.adsense.publisherId,
-        apkUrl: doc?.apkUrl || siteConfig.apkUrl,
-        apkVersion: doc?.apkVersion || siteConfig.apkVersion,
-      },
+      settings: settingsPayload,
     });
   } catch {
     return NextResponse.json({ settings: defaultSettings() });
@@ -70,6 +80,8 @@ export async function PATCH(req: Request) {
       },
       { upsert: true, new: true }
     );
+
+    serverCache.invalidate("site:settings");
 
     return NextResponse.json({ success: true, settings: updated });
   } catch (err) {

@@ -5,6 +5,7 @@ import { StudentModel } from "@/models/Student";
 import { AUTH_COOKIE_NAME, signSessionToken } from "@/lib/auth";
 import { CLASS_LEVELS, STREAMS } from "@/lib/constants";
 import { handleApiError, jsonError, requireStudent } from "@/lib/api-helpers";
+import { serverCache } from "@/lib/dsa-utils";
 
 export async function PATCH(req: Request) {
   try {
@@ -46,6 +47,7 @@ export async function PATCH(req: Request) {
       );
     }
 
+    const prevClass = student.classLevel;
     student.name = name;
     student.schoolName = schoolName;
     student.classLevel = classLevel;
@@ -59,6 +61,8 @@ export async function PATCH(req: Request) {
     }
 
     await student.save();
+    serverCache.invalidate(`batchmates:class:${prevClass}`);
+    serverCache.invalidate(`batchmates:class:${student.classLevel}`);
 
     const token = await signSessionToken({
       role: "student",

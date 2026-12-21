@@ -4,6 +4,7 @@ import { connectDB } from "@/lib/mongodb";
 import { StudentModel } from "@/models/Student";
 import { handleApiError, jsonError, requireAdmin } from "@/lib/api-helpers";
 import { CLASS_LEVELS, STREAMS, normalizeMobile } from "@/lib/constants";
+import { serverCache } from "@/lib/dsa-utils";
 
 export async function PATCH(
   req: Request,
@@ -20,6 +21,7 @@ export async function PATCH(
     const student = await StudentModel.findById(id);
     if (!student) return jsonError("Student not found.", 404);
 
+    const prevClass = student.classLevel;
     if (typeof body.name === "string" && body.name.trim()) {
       student.name = body.name.trim();
     }
@@ -51,6 +53,8 @@ export async function PATCH(
     }
 
     await student.save();
+    serverCache.invalidate(`batchmates:class:${prevClass}`);
+    serverCache.invalidate(`batchmates:class:${student.classLevel}`);
 
     return NextResponse.json({
       success: true,
@@ -79,6 +83,7 @@ export async function DELETE(
     const { id } = await context.params;
     const deleted = await StudentModel.findByIdAndDelete(id);
     if (!deleted) return jsonError("Student not found.", 404);
+    serverCache.invalidate(`batchmates:class:${deleted.classLevel}`);
 
     return NextResponse.json({ success: true });
   } catch (err) {

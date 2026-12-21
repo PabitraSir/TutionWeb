@@ -5,6 +5,7 @@ import { StudentModel } from "@/models/Student";
 import { AUTH_COOKIE_NAME, getSession, signSessionToken } from "@/lib/auth";
 import { CLASS_LEVELS, STREAMS, normalizeMobile } from "@/lib/constants";
 import { handleApiError, jsonError } from "@/lib/api-helpers";
+import { serverCache } from "@/lib/dsa-utils";
 
 export async function POST(req: Request) {
   try {
@@ -56,6 +57,8 @@ export async function POST(req: Request) {
       registeredByTeacher: isTeacherAction,
       lastActiveAt: new Date(),
     });
+
+    serverCache.invalidate(`batchmates:class:${student.classLevel}`);
 
     const userPayload = {
       role: "student" as const,

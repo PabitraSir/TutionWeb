@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   Search,
   UserPlus,
@@ -20,6 +20,7 @@ import {
   buildWhatsAppUrl,
 } from "@/lib/constants";
 import { siteConfig } from "@/lib/site-config";
+import { PrefixSearchIndex } from "@/lib/dsa-utils";
 
 export interface RegisteredStudent {
   id: string;
@@ -44,6 +45,7 @@ export function StudentsManager({
 }) {
   const [search, setSearch] = useState("");
   const [classFilter, setClassFilter] = useState("all");
+  const [visibleLimit, setVisibleLimit] = useState(30);
   const [copiedInvite, setCopiedInvite] = useState(false);
 
   // Manual Teacher Registration Modal
@@ -62,19 +64,28 @@ export function StudentsManager({
 
   const inviteWhatsAppMessage = `${siteConfig.inviteMessage.englishBody}\n\n${siteConfig.inviteMessage.assameseBody}\n\n👉 Register Here:\n${registerUrl}`;
 
-  const filtered = students.filter((s) => {
-    if (classFilter !== "all" && s.classLevel !== Number(classFilter))
-      return false;
-    if (search.trim()) {
-      const q = search.toLowerCase();
-      return (
-        s.name.toLowerCase().includes(q) ||
-        s.mobile.toLowerCase().includes(q) ||
-        (s.schoolName || "").toLowerCase().includes(q)
-      );
-    }
-    return true;
-  });
+  // Fast O(L) Trie search index across name, mobile, and schoolName
+  const studentTrie = useMemo(
+    () =>
+      new PrefixSearchIndex(students, (s) => [
+        s.name,
+        s.mobile,
+        s.schoolName || "",
+      ]),
+    [students]
+  );
+
+  const filtered = useMemo(() => {
+    const base = search.trim() ? studentTrie.search(search) : students;
+    if (classFilter === "all") return base;
+    const targetCls = Number(classFilter);
+    return base.filter((s) => s.classLevel === targetCls);
+  }, [students, studentTrie, search, classFilter]);
+
+  const visibleStudents = useMemo(
+    () => filtered.slice(0, visibleLimit),
+    [filtered, visibleLimit]
+  );
 
   const handleManualRegister = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -226,82 +237,96 @@ export function StudentsManager({
             No students found matching your filters.
           </p>
         ) : (
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {filtered.map((s) => (
-              <div
-                key={s.id}
-                className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-3"
-              >
-                <div className="flex items-center gap-3">
-                  <div className="h-12 w-12 overflow-hidden rounded-full border border-indigo-200 bg-white flex items-center justify-center shrink-0">
-                    {s.avatar ? (
-                      <img
-                        src={s.avatar}
-                        alt={s.name}
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      <User className="h-6 w-6 text-indigo-400" />
-                    )}
-                  </div>
-                  <div className="min-w-0">
-                    <h4 className="text-sm font-extrabold text-slate-900 truncate">
-                      {s.name}
-                    </h4>
-                    <p className="text-xs font-bold text-indigo-700">
-                      Class {s.classLevel}
-                      {s.stream ? ` • ${s.stream}` : ""}
-                    </p>
-                    {s.schoolName && (
-                      <p className="text-xs text-slate-600 truncate">
-                        {s.schoolName}
+          <>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {visibleStudents.map((s) => (
+                <div
+                  key={s.id}
+                  className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-3"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="h-12 w-12 overflow-hidden rounded-full border border-indigo-200 bg-white flex items-center justify-center shrink-0">
+                      {s.avatar ? (
+                        <img
+                          src={s.avatar}
+                          alt={s.name}
+                          loading="lazy"
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <User className="h-6 w-6 text-indigo-400" />
+                      )}
+                    </div>
+                    <div className="min-w-0">
+                      <h4 className="text-sm font-extrabold text-slate-900 truncate">
+                        {s.name}
+                      </h4>
+                      <p className="text-xs font-bold text-indigo-700">
+                        Class {s.classLevel}
+                        {s.stream ? ` • ${s.stream}` : ""}
                       </p>
+                      {s.schoolName && (
+                        <p className="text-xs text-slate-600 truncate">
+                          {s.schoolName}
+                        </p>
+                      )}
+                      <p className="text-xs text-slate-500">{s.mobile}</p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between rounded-xl bg-white px-3 py-2 text-[11px] font-bold text-slate-600 border border-slate-100">
+                    <span>HW: {s.assignmentsSubmitted}</span>
+                    <span>Tests: {s.testsAttempted}</span>
+                    {s.registeredByTeacher && (
+                      <span className="text-amber-700">By Coach</span>
                     )}
-                    <p className="text-xs text-slate-500">{s.mobile}</p>
+                  </div>
+
+                  <div className="flex items-center gap-1.5">
+                    <a
+                      href={buildWhatsAppUrl(
+                        s.mobile,
+                        `Hello ${s.name}, this is your Academic Coach.`
+                      )}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex-1 inline-flex items-center justify-center gap-1 rounded-xl bg-emerald-600 py-1.5 text-xs font-bold text-white hover:bg-emerald-700"
+                    >
+                      <MessageCircle className="h-3.5 w-3.5" />
+                      WhatsApp
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => handleResetPin(s)}
+                      title="Reset Student PIN"
+                      className="rounded-xl border border-slate-200 bg-white p-1.5 text-slate-600 hover:bg-slate-100"
+                    >
+                      <KeyRound className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(s)}
+                      title="Delete Student"
+                      className="rounded-xl border border-slate-200 bg-white p-1.5 text-slate-400 hover:text-rose-600"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
                   </div>
                 </div>
-
-                <div className="flex items-center justify-between rounded-xl bg-white px-3 py-2 text-[11px] font-bold text-slate-600 border border-slate-100">
-                  <span>HW: {s.assignmentsSubmitted}</span>
-                  <span>Tests: {s.testsAttempted}</span>
-                  {s.registeredByTeacher && (
-                    <span className="text-amber-700">By Coach</span>
-                  )}
-                </div>
-
-                <div className="flex items-center gap-1.5">
-                  <a
-                    href={buildWhatsAppUrl(
-                      s.mobile,
-                      `Hello ${s.name}, this is your Academic Coach.`
-                    )}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex-1 inline-flex items-center justify-center gap-1 rounded-xl bg-emerald-600 py-1.5 text-xs font-bold text-white hover:bg-emerald-700"
-                  >
-                    <MessageCircle className="h-3.5 w-3.5" />
-                    WhatsApp
-                  </a>
-                  <button
-                    type="button"
-                    onClick={() => handleResetPin(s)}
-                    title="Reset Student PIN"
-                    className="rounded-xl border border-slate-200 bg-white p-1.5 text-slate-600 hover:bg-slate-100"
-                  >
-                    <KeyRound className="h-4 w-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleDelete(s)}
-                    title="Delete Student"
-                    className="rounded-xl border border-slate-200 bg-white p-1.5 text-slate-400 hover:text-rose-600"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
-                </div>
+              ))}
+            </div>
+            {filtered.length > visibleLimit && (
+              <div className="flex justify-center pt-2">
+                <button
+                  type="button"
+                  onClick={() => setVisibleLimit((v) => v + 30)}
+                  className="rounded-xl border border-indigo-200 bg-white px-5 py-2 text-xs font-bold text-indigo-700 hover:bg-indigo-50"
+                >
+                  Show More Students ({filtered.length - visibleLimit} remaining)
+                </button>
               </div>
-            ))}
-          </div>
+            )}
+          </>
         )}
       </div>
 

@@ -48,6 +48,8 @@ const TestSchema = new Schema(
   { timestamps: true }
 );
 
+TestSchema.index({ classes: 1, isPublished: 1, createdAt: -1 });
+
 export type TestDoc = InferSchemaType<typeof TestSchema> & {
   _id: mongoose.Types.ObjectId;
 };

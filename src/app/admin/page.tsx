@@ -19,8 +19,10 @@ import {
   Sparkles,
   Megaphone,
   Upload,
+  MessageSquare,
 } from "lucide-react";
 import { BrandLogo } from "@/components/BrandLogo";
+import { DiscussionRoom } from "@/components/DiscussionRoom";
 import { NotesManager } from "@/components/admin/NotesManager";
 import {
   AssignmentsManager,
@@ -45,6 +47,7 @@ type AdminTab =
   | "assignments"
   | "tests"
   | "notices"
+  | "discussion"
   | "students"
   | "training"
   | "settings";
@@ -200,6 +203,7 @@ export default function AdminDashboardPage() {
       { id: "assignments", label: "Homework", icon: ClipboardCheck },
       { id: "tests", label: "Tests & Marks", icon: Award },
       { id: "notices", label: "Notice Board", icon: Megaphone },
+      { id: "discussion", label: "Discussion Group", icon: MessageSquare },
       { id: "students", label: "All Students", icon: Users },
       { id: "training", label: "Coach Training", icon: GraduationCap },
       { id: "settings", label: "Site, Ads & APK", icon: Settings },
@@ -417,6 +421,13 @@ export default function AdminDashboardPage() {
         {tab === "tests" && <TestsManager tests={tests} onRefresh={loadAll} />}
         {tab === "notices" && (
           <NoticesManager notices={notices} onRefresh={loadAll} />
+        )}
+        {tab === "discussion" && (
+          <DiscussionRoom
+            role="admin"
+            currentUserId="admin-sir"
+            initialClassLevel={6}
+          />
         )}
         {tab === "students" && (
           <StudentsManager students={students} onRefresh={loadAll} />

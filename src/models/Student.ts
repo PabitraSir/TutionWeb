@@ -19,6 +19,9 @@ const StudentSchema = new Schema(
   { timestamps: true }
 );
 
+StudentSchema.index({ classLevel: 1, name: 1 });
+StudentSchema.index({ classLevel: 1, stream: 1 });
+
 export type StudentDoc = InferSchemaType<typeof StudentSchema> & {
   _id: mongoose.Types.ObjectId;
 };

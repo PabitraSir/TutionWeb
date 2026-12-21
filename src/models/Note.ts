@@ -47,6 +47,8 @@ const NoteSchema = new Schema(
   { timestamps: true }
 );
 
+NoteSchema.index({ classes: 1, createdAt: -1 });
+
 export type NoteDoc = InferSchemaType<typeof NoteSchema> & {
   _id: mongoose.Types.ObjectId;
 };

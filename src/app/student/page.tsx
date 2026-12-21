@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback, Suspense } from "react";
+import { useEffect, useState, useCallback, useMemo, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -21,6 +21,8 @@ import {
   Sparkles,
   Megaphone,
   Pin,
+  Users,
+  MessageSquare,
 } from "lucide-react";
 import { BrandLogo } from "@/components/BrandLogo";
 import { PushPermissionBanner } from "@/components/PushPermissionBanner";
@@ -39,11 +41,18 @@ import {
   type TestItem,
 } from "@/components/student/TestRunnerModal";
 import { StudentProfilePanel } from "@/components/student/StudentProfilePanel";
+import {
+  BatchmatesPanel,
+  type BatchmateItem,
+} from "@/components/student/BatchmatesPanel";
+import { DiscussionRoom } from "@/components/DiscussionRoom";
 import type { NoticeItem } from "@/components/admin/NoticesManager";
 import { siteConfig } from "@/lib/site-config";
 import { buildWhatsAppUrl } from "@/lib/constants";
 import {
   PREVIEW_ASSIGNMENTS,
+  PREVIEW_BATCHMATES,
+  PREVIEW_DISCUSSION,
   PREVIEW_NOTES,
   PREVIEW_NOTICES,
   PREVIEW_NOTIFICATIONS,
@@ -81,6 +90,8 @@ function StudentDashboardContent() {
       | "assignments"
       | "tests"
       | "notices"
+      | "batchmates"
+      | "discussion"
       | "profile") || "notes";
 
   const [user, setUser] = useState<StudentUser | null>(
@@ -88,7 +99,13 @@ function StudentDashboardContent() {
   );
   const [loading, setLoading] = useState(!isPreview);
   const [activeTab, setActiveTab] = useState<
-    "notes" | "assignments" | "tests" | "notices" | "profile"
+    | "notes"
+    | "assignments"
+    | "tests"
+    | "notices"
+    | "batchmates"
+    | "discussion"
+    | "profile"
   >(initialTab);
 
   const [notes, setNotes] = useState<NoteItem[]>(
@@ -103,6 +120,10 @@ function StudentDashboardContent() {
   const [notices, setNotices] = useState<NoticeItem[]>(
     isPreview ? PREVIEW_NOTICES : []
   );
+  const [batchmates, setBatchmates] = useState<BatchmateItem[]>(
+    isPreview ? PREVIEW_BATCHMATES : []
+  );
+  const [visibleNotesLimit, setVisibleNotesLimit] = useState(18);
   const [apkConfig, setApkConfig] = useState<{
     apkUrl: string;
     apkVersion: string;
@@ -133,21 +154,30 @@ function StudentDashboardContent() {
       }
       setUser(meData.user);
 
-      const [notesRes, assignRes, testsRes, noticesRes, notifRes, setRes] =
-        await Promise.all([
-          fetch("/api/notes"),
-          fetch("/api/assignments"),
-          fetch("/api/tests"),
-          fetch("/api/notices"),
-          fetch("/api/notifications"),
-          fetch("/api/settings"),
-        ]);
+      const [
+        notesRes,
+        assignRes,
+        testsRes,
+        noticesRes,
+        matesRes,
+        notifRes,
+        setRes,
+      ] = await Promise.all([
+        fetch("/api/notes"),
+        fetch("/api/assignments"),
+        fetch("/api/tests"),
+        fetch("/api/notices"),
+        fetch("/api/batchmates"),
+        fetch("/api/notifications"),
+        fetch("/api/settings"),
+      ]);
 
       const [
         notesData,
         assignData,
         testsData,
         noticesData,
+        matesData,
         notifData,
         setData,
       ] = await Promise.all([
@@ -155,6 +185,7 @@ function StudentDashboardContent() {
         assignRes.json(),
         testsRes.json(),
         noticesRes.json(),
+        matesRes.json(),
         notifRes.json(),
         setRes.json(),
       ]);
@@ -163,6 +194,7 @@ function StudentDashboardContent() {
       setAssignments(assignData.assignments || []);
       setTests(testsData.tests || []);
       setNotices(noticesData.notices || []);
+      setBatchmates(matesData.batchmates || []);
       setNotifications(notifData.notifications || []);
       setUnreadCount(notifData.unreadCount || 0);
       if (setData?.settings) {
@@ -206,6 +238,36 @@ function StudentDashboardContent() {
     router.push("/login");
   };
 
+  const uniqueSubjects = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          notes.flatMap((n) => [
+            ...(n.subjects || []),
+            ...(n.customSubjects || []),
+          ])
+        )
+      ),
+    [notes]
+  );
+
+  const filteredNotes = useMemo(
+    () =>
+      subjectFilter === "all"
+        ? notes
+        : notes.filter(
+            (n) =>
+              n.subjects?.includes(subjectFilter) ||
+              n.customSubjects?.includes(subjectFilter)
+          ),
+    [notes, subjectFilter]
+  );
+
+  const visibleNotes = useMemo(
+    () => filteredNotes.slice(0, visibleNotesLimit),
+    [filteredNotes, visibleNotesLimit]
+  );
+
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50">
@@ -220,21 +282,6 @@ function StudentDashboardContent() {
   }
 
   if (!user) return null;
-
-  const uniqueSubjects = Array.from(
-    new Set(
-      notes.flatMap((n) => [...(n.subjects || []), ...(n.customSubjects || [])])
-    )
-  );
-
-  const filteredNotes =
-    subjectFilter === "all"
-      ? notes
-      : notes.filter(
-          (n) =>
-            n.subjects?.includes(subjectFilter) ||
-            n.customSubjects?.includes(subjectFilter)
-        );
 
   const noteIcon = (type: NoteItem["noteType"]) => {
     switch (type) {
@@ -284,6 +331,18 @@ function StudentDashboardContent() {
       label: "Notice Board",
       count: notices.length,
       icon: Megaphone,
+    },
+    {
+      id: "batchmates" as const,
+      label: "Batchmates",
+      count: batchmates.length,
+      icon: Users,
+    },
+    {
+      id: "discussion" as const,
+      label: "Discussion",
+      count: null,
+      icon: MessageSquare,
     },
     {
       id: "profile" as const,
@@ -511,7 +570,7 @@ function StudentDashboardContent() {
         )}
 
         {/* Big Friendly Tabs */}
-        <div className="mb-6 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+        <div className="mb-6 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
           {tabs.map((tab) => {
             const active = activeTab === tab.id;
             return (
@@ -587,52 +646,66 @@ function StudentDashboardContent() {
                 </p>
               </div>
             ) : (
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {filteredNotes.map((note, idx) => {
-                  const Icon = noteIcon(note.noteType);
-                  const allSub = [
-                    ...(note.subjects || []),
-                    ...(note.customSubjects || []),
-                  ];
-                  return (
-                    <motion.div
-                      key={note.id}
-                      initial={{ opacity: 0, y: 12 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ delay: idx * 0.04 }}
-                      onClick={() => setActiveNote(note)}
-                      className="cursor-pointer group rounded-3xl border border-slate-200 bg-white p-5 shadow-xs hover:border-indigo-300 hover:shadow-md transition-all"
-                    >
-                      <div className="flex items-start justify-between gap-2 mb-3">
-                        <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600 group-hover:bg-indigo-600 group-hover:text-white transition-colors">
-                          <Icon className="h-5 w-5" />
-                        </div>
-                        <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold uppercase text-slate-600">
-                          {note.noteType}
-                        </span>
-                      </div>
-                      <h3 className="text-base font-extrabold text-slate-900 line-clamp-2">
-                        {note.title}
-                      </h3>
-                      {note.description && (
-                        <p className="mt-1.5 text-xs text-slate-600 line-clamp-2">
-                          {note.description}
-                        </p>
-                      )}
-                      <div className="mt-4 flex flex-wrap gap-1.5">
-                        {allSub.map((s) => (
-                          <span
-                            key={s}
-                            className="rounded-lg bg-indigo-50 px-2 py-0.5 text-[11px] font-bold text-indigo-700"
-                          >
-                            {s}
+              <>
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  {visibleNotes.map((note, idx) => {
+                    const Icon = noteIcon(note.noteType);
+                    const allSub = [
+                      ...(note.subjects || []),
+                      ...(note.customSubjects || []),
+                    ];
+                    return (
+                      <motion.div
+                        key={note.id}
+                        initial={{ opacity: 0, y: 10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ delay: Math.min(idx, 6) * 0.03 }}
+                        onClick={() => setActiveNote(note)}
+                        className="cursor-pointer group rounded-3xl border border-slate-200 bg-white p-5 shadow-xs hover:border-indigo-300 hover:shadow-md transition-all"
+                      >
+                        <div className="flex items-start justify-between gap-2 mb-3">
+                          <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600 group-hover:bg-indigo-600 group-hover:text-white transition-colors">
+                            <Icon className="h-5 w-5" />
+                          </div>
+                          <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold uppercase text-slate-600">
+                            {note.noteType}
                           </span>
-                        ))}
-                      </div>
-                    </motion.div>
-                  );
-                })}
-              </div>
+                        </div>
+                        <h3 className="text-base font-extrabold text-slate-900 line-clamp-2">
+                          {note.title}
+                        </h3>
+                        {note.description && (
+                          <p className="mt-1.5 text-xs text-slate-600 line-clamp-2">
+                            {note.description}
+                          </p>
+                        )}
+                        <div className="mt-4 flex flex-wrap gap-1.5">
+                          {allSub.map((s) => (
+                            <span
+                              key={s}
+                              className="rounded-lg bg-indigo-50 px-2 py-0.5 text-[11px] font-bold text-indigo-700"
+                            >
+                              {s}
+                            </span>
+                          ))}
+                        </div>
+                      </motion.div>
+                    );
+                  })}
+                </div>
+                {filteredNotes.length > visibleNotesLimit && (
+                  <div className="flex justify-center pt-2">
+                    <button
+                      type="button"
+                      onClick={() => setVisibleNotesLimit((v) => v + 18)}
+                      className="rounded-xl border border-indigo-200 bg-white px-5 py-2.5 text-xs font-bold text-indigo-700 hover:bg-indigo-50"
+                    >
+                      Load More Notes (
+                      {filteredNotes.length - visibleNotesLimit} remaining)
+                    </button>
+                  </div>
+                )}
+              </>
             )}
           </div>
         )}
@@ -864,6 +937,24 @@ function StudentDashboardContent() {
               </div>
             )}
           </div>
+        )}
+
+        {activeTab === "batchmates" && (
+          <BatchmatesPanel
+            batchmates={batchmates}
+            classLevel={user.classLevel}
+            currentUserId={user.userId}
+          />
+        )}
+
+        {activeTab === "discussion" && (
+          <DiscussionRoom
+            role="student"
+            currentUserId={user.userId}
+            initialClassLevel={user.classLevel}
+            isPreview={isPreview}
+            previewMessages={PREVIEW_DISCUSSION}
+          />
         )}
 
         {activeTab === "profile" && (

@@ -40,6 +40,8 @@ const AssignmentSchema = new Schema(
   { timestamps: true }
 );
 
+AssignmentSchema.index({ classes: 1, createdAt: -1 });
+
 export type AssignmentDoc = InferSchemaType<typeof AssignmentSchema> & {
   _id: mongoose.Types.ObjectId;
 };

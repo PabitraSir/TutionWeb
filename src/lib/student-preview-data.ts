@@ -2,6 +2,58 @@ import type { NoteItem } from "@/components/student/NoteViewerModal";
 import type { AssignmentItem } from "@/components/student/AssignmentSubmitModal";
 import type { TestItem } from "@/components/student/TestRunnerModal";
 import type { NoticeItem } from "@/components/admin/NoticesManager";
+import type { BatchmateItem } from "@/components/student/BatchmatesPanel";
+import type { DiscussionMsg } from "@/components/DiscussionRoom";
+
+export const PREVIEW_BATCHMATES: BatchmateItem[] = [
+  {
+    id: "preview-student",
+    name: "Rohan Kalita",
+    schoolName: "Cotton Collegiate Govt. H.S. School",
+    classLevel: 10,
+    stream: null,
+    avatar: "",
+  },
+  {
+    id: "prev-mate-2",
+    name: "Ananya Bora",
+    schoolName: "Don Bosco High School",
+    classLevel: 10,
+    stream: null,
+    avatar: "",
+  },
+  {
+    id: "prev-mate-3",
+    name: "Bikash Sarma",
+    schoolName: "Nichols High School",
+    classLevel: 10,
+    stream: null,
+    avatar: "",
+  },
+];
+
+export const PREVIEW_DISCUSSION: DiscussionMsg[] = [
+  {
+    id: "prev-msg-1",
+    classLevel: 10,
+    senderId: "admin-sir",
+    senderRole: "admin",
+    senderName: "Academic Coach",
+    senderAvatar: "",
+    text: "Welcome to Class 10 Discussion Group! Ask any Math or Science doubt here anytime.",
+    createdAt: new Date(Date.now() - 3600_000).toISOString(),
+  },
+  {
+    id: "prev-msg-2",
+    classLevel: 10,
+    senderId: "prev-mate-2",
+    senderRole: "student",
+    senderName: "Ananya Bora",
+    senderAvatar: "",
+    text: "Can someone explain Question 3 of Exercise 4.2?",
+    createdAt: new Date(Date.now() - 1800_000).toISOString(),
+  },
+];
 
 export const PREVIEW_NOTICES: NoticeItem[] = [
   {

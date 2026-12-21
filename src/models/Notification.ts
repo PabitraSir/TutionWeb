@@ -18,6 +18,8 @@ const NotificationSchema = new Schema(
   { timestamps: true }
 );
 
+NotificationSchema.index({ targetClasses: 1, createdAt: -1 });
+
 export type NotificationDoc = InferSchemaType<typeof NotificationSchema> & {
   _id: mongoose.Types.ObjectId;
 };
