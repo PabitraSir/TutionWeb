@@ -8,9 +8,15 @@ import {
   ShieldCheck,
   Trash2,
   RefreshCw,
+  ImagePlus,
+  X,
+  Download,
+  ZoomIn,
 } from "lucide-react";
 import { CLASS_LEVELS } from "@/lib/constants";
 import { mergeMessagesUnique } from "@/lib/dsa-utils";
+import { compressImageFile } from "@/lib/image-utils";
+import { ChatSkeleton, DotsLoader } from "@/components/ui/Loaders";
 
 export interface DiscussionMsg {
   id: string;
@@ -21,6 +27,12 @@ export interface DiscussionMsg {
   senderAvatar?: string;
   senderStream?: string | null;
   text: string;
+  imageFile?: {
+    fileId: string;
+    name: string;
+    mimeType?: string;
+  } | null;
+  previewImageUrl?: string;
   createdAt: string;
 }
 
@@ -37,7 +49,11 @@ export function DiscussionRoom({
   isPreview?: boolean;
   previewMessages?: DiscussionMsg[];
 }) {
-  const [selectedClass, setSelectedClass] = useState(initialClassLevel);
+  const [adminSelectedClass, setAdminSelectedClass] =
+    useState(initialClassLevel);
+  const selectedClass =
+    role === "student" ? initialClassLevel : adminSelectedClass;
+
   const [messages, setMessages] = useState<DiscussionMsg[]>(
     isPreview ? previewMessages : []
   );
@@ -45,11 +61,19 @@ export function DiscussionRoom({
   const [loading, setLoading] = useState(!isPreview);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [text, setText] = useState("");
+  const [pendingPhoto, setPendingPhoto] = useState<{
+    file: File;
+    previewUrl: string;
+  } | null>(null);
   const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState("");
+  const [lightboxImage, setLightboxImage] = useState<{
+    src: string;
+    name: string;
+  } | null>(null);
 
   const listEndRef = useRef<HTMLDivElement | null>(null);
   const latestTimeRef = useRef<string | null>(null);
-  // Tracks active room to prevent stale cross-class responses from ever rendering
   const activeClassRef = useRef<number>(selectedClass);
 
   useEffect(() => {
@@ -66,7 +90,7 @@ export function DiscussionRoom({
   }, [messages, selectedClass]);
 
   const pollNewMessages = useCallback(async () => {
-    if (isPreview) return;
+    if (isPreview || loading) return;
     if (typeof document !== "undefined" && document.hidden) return;
     const roomClass = selectedClass;
     const afterParam = latestTimeRef.current
@@ -100,7 +124,7 @@ export function DiscussionRoom({
     } catch {
       // Ignore transient poll failure
     }
-  }, [isPreview, selectedClass]);
+  }, [isPreview, loading, selectedClass]);
 
   useEffect(() => {
     if (isPreview) return;
@@ -119,9 +143,9 @@ export function DiscussionRoom({
           activeClassRef.current === roomClass &&
           res.ok
         ) {
-          const sameClassMsgs = ((data.messages || []) as DiscussionMsg[]).filter(
-            (m) => m.classLevel === roomClass
-          );
+          const sameClassMsgs = (
+            (data.messages || []) as DiscussionMsg[]
+          ).filter((m) => m.classLevel === roomClass);
           setMessages(sameClassMsgs);
           setHasMore(Boolean(data.hasMore));
           setTimeout(() => {
@@ -155,12 +179,37 @@ export function DiscussionRoom({
 
   const handleClassSwitch = (cls: number) => {
     if (cls === selectedClass) return;
-    // Clear previous room's messages & cursor immediately before switching
     latestTimeRef.current = null;
     setMessages([]);
     setHasMore(false);
+    setSendError("");
     setLoading(true);
-    setSelectedClass(cls);
+    setAdminSelectedClass(cls);
+  };
+
+  const handlePickPhoto = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      setSendError("Please select an image file.");
+      return;
+    }
+    if (pendingPhoto) {
+      URL.revokeObjectURL(pendingPhoto.previewUrl);
+    }
+    setPendingPhoto({
+      file,
+      previewUrl: URL.createObjectURL(file),
+    });
+    setSendError("");
+    e.target.value = "";
+  };
+
+  const clearPendingPhoto = () => {
+    if (pendingPhoto) {
+      URL.revokeObjectURL(pendingPhoto.previewUrl);
+    }
+    setPendingPhoto(null);
   };
 
   const handleLoadOlder = async () => {
@@ -200,7 +249,8 @@ export function DiscussionRoom({
   const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = text.trim();
-    if (!trimmed || sending) return;
+    if ((!trimmed && !pendingPhoto) || sending) return;
+    setSendError("");
 
     if (isPreview) {
       const demoMsg: DiscussionMsg = {
@@ -212,10 +262,12 @@ export function DiscussionRoom({
         senderAvatar: "",
         senderStream: null,
         text: trimmed,
+        previewImageUrl: pendingPhoto?.previewUrl,
         createdAt: new Date().toISOString(),
       };
       setMessages((prev) => [...prev, demoMsg]);
       setText("");
+      setPendingPhoto(null);
       setTimeout(
         () => listEndRef.current?.scrollIntoView({ behavior: "smooth" }),
         50
@@ -226,16 +278,43 @@ export function DiscussionRoom({
     setSending(true);
     const roomClass = selectedClass;
     try {
+      let uploadedImage: {
+        fileId: string;
+        name: string;
+        mimeType: string;
+      } | null = null;
+
+      if (pendingPhoto) {
+        const compressed = await compressImageFile(pendingPhoto.file, 1280, 0.8);
+        const fd = new FormData();
+        fd.append("file", compressed);
+        const upRes = await fetch("/api/upload", { method: "POST", body: fd });
+        const upData = await upRes.json();
+        if (!upRes.ok || !upData.file) {
+          throw new Error(upData.error || "Photo upload failed");
+        }
+        uploadedImage = {
+          fileId: upData.file.fileId,
+          name: upData.file.name,
+          mimeType: upData.file.mimeType,
+        };
+      }
+
       const res = await fetch("/api/discussion", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           classLevel: roomClass,
           text: trimmed,
+          imageFile: uploadedImage,
         }),
       });
       const data = await res.json();
-      if (res.ok && data.message && activeClassRef.current === roomClass) {
+      if (!res.ok) {
+        throw new Error(data.error || "Could not send message");
+      }
+
+      if (data.message && activeClassRef.current === roomClass) {
         setMessages((prev) =>
           mergeMessagesUnique(
             prev.filter((m) => m.classLevel === roomClass),
@@ -243,11 +322,14 @@ export function DiscussionRoom({
           )
         );
         setText("");
+        clearPendingPhoto();
         setTimeout(
           () => listEndRef.current?.scrollIntoView({ behavior: "smooth" }),
           50
         );
       }
+    } catch (err) {
+      setSendError(err instanceof Error ? err.message : "Failed to send");
     } finally {
       setSending(false);
     }
@@ -265,7 +347,7 @@ export function DiscussionRoom({
   };
 
   return (
-    <div className="rounded-3xl border border-slate-200 bg-white shadow-sm overflow-hidden flex flex-col h-[72vh] min-h-[480px]">
+    <div className="rounded-3xl border border-slate-200 bg-white shadow-sm overflow-hidden flex flex-col h-[74vh] min-h-[500px]">
       {/* Header */}
       <div className="border-b border-slate-100 bg-gradient-to-r from-indigo-50 via-white to-amber-50 p-4 space-y-3">
         <div className="flex items-center justify-between gap-3">
@@ -323,17 +405,22 @@ export function DiscussionRoom({
               type="button"
               onClick={handleLoadOlder}
               disabled={loadingOlder}
-              className="rounded-full border border-slate-200 bg-white px-4 py-1.5 text-xs font-bold text-indigo-700 hover:bg-indigo-50"
+              className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-1.5 text-xs font-bold text-indigo-700 hover:bg-indigo-50"
             >
-              {loadingOlder ? "Loading..." : "Load Earlier Messages"}
+              {loadingOlder ? (
+                <>
+                  <DotsLoader light={false} />
+                  <span>Loading earlier</span>
+                </>
+              ) : (
+                "Load Earlier Messages"
+              )}
             </button>
           </div>
         )}
 
         {loading ? (
-          <div className="py-12 text-center text-sm text-slate-500">
-            Loading Class {selectedClass} chat...
-          </div>
+          <ChatSkeleton />
         ) : visibleMessages.length === 0 ? (
           <div className="py-14 text-center space-y-2">
             <MessageSquare className="mx-auto h-10 w-10 text-slate-300" />
@@ -341,8 +428,8 @@ export function DiscussionRoom({
               No messages in Class {selectedClass} group yet.
             </p>
             <p className="text-xs text-slate-500">
-              Ask a question or say Hello to Class {selectedClass} classmates
-              &amp; Academic Coach!
+              Ask a question, share a notebook photo, or say Hello to Class{" "}
+              {selectedClass} classmates &amp; Academic Coach!
             </p>
           </div>
         ) : (
@@ -355,6 +442,10 @@ export function DiscussionRoom({
               msg.senderName &&
               msg.senderName !== "Academic Coach" &&
               msg.senderName !== "Respected Tuition Sir";
+
+            const photoSrc = msg.imageFile
+              ? `/api/files/${msg.imageFile.fileId}`
+              : msg.previewImageUrl || null;
 
             return (
               <div
@@ -387,7 +478,7 @@ export function DiscussionRoom({
 
                 {/* Bubble */}
                 <div
-                  className={`max-w-[78%] sm:max-w-[70%] rounded-2xl px-4 py-2.5 shadow-xs space-y-1 ${
+                  className={`max-w-[78%] sm:max-w-[70%] rounded-2xl px-4 py-2.5 shadow-xs space-y-1.5 ${
                     isCoach
                       ? "border-2 border-amber-300 bg-amber-50 text-slate-900"
                       : isMine
@@ -447,9 +538,35 @@ export function DiscussionRoom({
                     )}
                   </div>
 
-                  <p className="text-sm whitespace-pre-wrap break-words leading-relaxed">
-                    {msg.text}
-                  </p>
+                  {photoSrc && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setLightboxImage({
+                          src: photoSrc,
+                          name: msg.imageFile?.name || "discussion-photo.jpg",
+                        })
+                      }
+                      className="group relative block overflow-hidden rounded-xl border border-black/10 bg-slate-100"
+                    >
+                      <img
+                        src={photoSrc}
+                        alt="Shared in discussion"
+                        loading="lazy"
+                        className="max-h-60 w-auto object-cover transition-transform group-hover:scale-[1.02]"
+                      />
+                      <span className="absolute bottom-1.5 right-1.5 inline-flex items-center gap-1 rounded-lg bg-slate-900/70 px-2 py-0.5 text-[10px] font-bold text-white opacity-90">
+                        <ZoomIn className="h-3 w-3" />
+                        Zoom
+                      </span>
+                    </button>
+                  )}
+
+                  {msg.text && (
+                    <p className="text-sm whitespace-pre-wrap break-words leading-relaxed">
+                      {msg.text}
+                    </p>
+                  )}
 
                   <p
                     className={`text-[10px] ${
@@ -469,7 +586,7 @@ export function DiscussionRoom({
         <div ref={listEndRef} />
       </div>
 
-      {/* Message Input */}
+      {/* Message Input & Photo Attachment */}
       <form
         onSubmit={handleSend}
         className="border-t border-slate-200 bg-white p-3 sm:p-4 space-y-2"
@@ -481,7 +598,50 @@ export function DiscussionRoom({
             <span className="underline">Academic Coach</span>
           </div>
         )}
-        <div className="flex items-center gap-2.5">
+
+        {sendError && (
+          <p className="text-xs font-bold text-rose-600 px-1">{sendError}</p>
+        )}
+
+        {pendingPhoto && (
+          <div className="flex items-center gap-3 rounded-2xl border border-indigo-200 bg-indigo-50/70 p-2">
+            <img
+              src={pendingPhoto.previewUrl}
+              alt="Selected preview"
+              className="h-14 w-14 rounded-xl object-cover border border-indigo-200"
+            />
+            <div className="flex-1 min-w-0">
+              <p className="text-xs font-bold text-indigo-950 truncate">
+                {pendingPhoto.file.name}
+              </p>
+              <p className="text-[11px] text-indigo-700">
+                Ready to send (auto-compressed for fast upload)
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={clearPendingPhoto}
+              className="rounded-lg p-1.5 text-slate-500 hover:bg-white hover:text-rose-600"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        )}
+
+        <div className="flex items-center gap-2">
+          <label
+            title="Attach Photo"
+            className="cursor-pointer inline-flex items-center justify-center rounded-2xl border border-slate-200 bg-slate-50 p-3 text-indigo-600 hover:bg-indigo-50 hover:border-indigo-200 transition-colors shrink-0"
+          >
+            <ImagePlus className="h-5 w-5" />
+            <input
+              type="file"
+              accept="image/*"
+              onChange={handlePickPhoto}
+              className="hidden"
+            />
+          </label>
+
           <input
             type="text"
             value={text}
@@ -489,27 +649,73 @@ export function DiscussionRoom({
             placeholder={
               role === "admin"
                 ? `Reply to Class ${selectedClass} as Academic Coach...`
-                : `Write a message to Class ${selectedClass} group...`
+                : `Write a message or send photo to Class ${selectedClass}...`
             }
             maxLength={1500}
             className="flex-1 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm focus:border-indigo-500 focus:bg-white focus:outline-none"
           />
+
           <button
             type="submit"
-            disabled={sending || !text.trim()}
-            className={`inline-flex items-center gap-1.5 rounded-2xl px-5 py-3 text-sm font-extrabold text-white shadow-sm disabled:opacity-50 transition-colors ${
+            disabled={sending || (!text.trim() && !pendingPhoto)}
+            className={`inline-flex items-center gap-1.5 rounded-2xl px-4 sm:px-5 py-3 text-sm font-extrabold text-white shadow-sm disabled:opacity-50 transition-colors shrink-0 ${
               role === "admin"
                 ? "bg-amber-600 hover:bg-amber-700"
                 : "bg-indigo-600 hover:bg-indigo-700"
             }`}
           >
-            <Send className="h-4 w-4" />
-            <span className="hidden sm:inline">
-              {sending ? "Sending..." : "Send"}
-            </span>
+            {sending ? (
+              <DotsLoader light />
+            ) : (
+              <>
+                <Send className="h-4 w-4" />
+                <span className="hidden sm:inline">Send</span>
+              </>
+            )}
           </button>
         </div>
       </form>
+
+      {/* Photo Fullscreen Lightbox */}
+      {lightboxImage && (
+        <div
+          onClick={() => setLightboxImage(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/85 p-4 backdrop-blur-xs"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative max-h-[90vh] max-w-4xl w-full overflow-hidden rounded-3xl bg-white p-3 shadow-2xl space-y-3"
+          >
+            <div className="flex items-center justify-between px-2">
+              <span className="text-xs font-bold text-slate-700 truncate">
+                {lightboxImage.name}
+              </span>
+              <div className="flex items-center gap-2">
+                <a
+                  href={lightboxImage.src}
+                  download={lightboxImage.name}
+                  className="inline-flex items-center gap-1 rounded-xl bg-indigo-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-indigo-700"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  Save
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setLightboxImage(null)}
+                  className="rounded-xl p-1.5 text-slate-500 hover:bg-slate-100"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+            </div>
+            <img
+              src={lightboxImage.src}
+              alt={lightboxImage.name}
+              className="max-h-[76vh] w-full object-contain rounded-2xl bg-slate-100"
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

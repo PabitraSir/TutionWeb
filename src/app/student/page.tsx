@@ -28,6 +28,7 @@ import { BrandLogo } from "@/components/BrandLogo";
 import { PushPermissionBanner } from "@/components/PushPermissionBanner";
 import { AdBanner } from "@/components/AdBanner";
 import { AppDownloadButton } from "@/components/AppDownloadModal";
+import { ClassroomLoader } from "@/components/ui/Loaders";
 import {
   NoteViewerModal,
   type NoteItem,
@@ -270,14 +271,10 @@ function StudentDashboardContent() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50">
-        <div className="flex flex-col items-center gap-3">
-          <div className="h-10 w-10 animate-spin rounded-full border-4 border-indigo-200 border-t-indigo-600" />
-          <p className="text-sm font-bold text-slate-600">
-            Loading your classroom...
-          </p>
-        </div>
-      </div>
+      <ClassroomLoader
+        title="GyanSetu Tuition Hub"
+        subtitle="Opening your personal classroom..."
+      />
     );
   }
 
@@ -949,6 +946,7 @@ function StudentDashboardContent() {
 
         {activeTab === "discussion" && (
           <DiscussionRoom
+            key={`student-discussion-${user.classLevel}`}
             role="student"
             currentUserId={user.userId}
             initialClassLevel={user.classLevel}
@@ -995,9 +993,10 @@ export default function StudentDashboardPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen flex items-center justify-center bg-slate-50 text-sm text-slate-500">
-          Loading dashboard...
-        </div>
+        <ClassroomLoader
+          title="GyanSetu Tuition Hub"
+          subtitle="Preparing your dashboard..."
+        />
       }
     >
       <StudentDashboardContent />

@@ -12,7 +12,15 @@ const DiscussionMessageSchema = new Schema(
     senderName: { type: String, required: true, trim: true },
     senderAvatar: { type: String, default: "" },
     senderStream: { type: String, default: null },
-    text: { type: String, required: true, trim: true, maxlength: 1500 },
+    text: { type: String, default: "", trim: true, maxlength: 1500 },
+    imageFile: {
+      type: {
+        fileId: { type: String, required: true },
+        name: { type: String, required: true },
+        mimeType: { type: String, default: "image/jpeg" },
+      },
+      default: null,
+    },
   },
   { timestamps: true }
 );

@@ -98,8 +98,21 @@ export async function POST(req: Request) {
     await connectDB();
     const body = await req.json();
     const text = String(body?.text || "").trim();
+    const rawImage = body?.imageFile;
+    const imageFile =
+      rawImage &&
+      typeof rawImage.fileId === "string" &&
+      rawImage.fileId.trim()
+        ? {
+            fileId: rawImage.fileId.trim(),
+            name: String(rawImage.name || "photo.jpg"),
+            mimeType: String(rawImage.mimeType || "image/jpeg"),
+          }
+        : null;
 
-    if (!text) return jsonError("Please type a message.");
+    if (!text && !imageFile) {
+      return jsonError("Please type a message or attach a photo.");
+    }
     if (text.length > 1500) {
       return jsonError("Message is too long (max 1500 characters).");
     }
@@ -118,6 +131,7 @@ export async function POST(req: Request) {
         senderAvatar: student.avatar || "",
         senderStream: student.stream ?? null,
         text,
+        imageFile,
       });
 
       return NextResponse.json(
@@ -154,6 +168,7 @@ export async function POST(req: Request) {
       senderAvatar: "",
       senderStream: null,
       text,
+      imageFile,
     });
 
     return NextResponse.json(

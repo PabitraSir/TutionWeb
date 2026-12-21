@@ -14,6 +14,7 @@ import {
   CheckCircle2,
 } from "lucide-react";
 import { compressImageFile } from "@/lib/image-utils";
+import { DotsLoader } from "@/components/ui/Loaders";
 
 export interface AssignmentItem {
   id: string;
@@ -418,8 +419,14 @@ export function AssignmentSubmitModal({
           )}
 
           {uploadingProgress && (
-            <div className="rounded-xl bg-indigo-50 px-4 py-2.5 text-xs font-bold text-indigo-700 animate-pulse">
-              {uploadingProgress}
+            <div className="rounded-2xl border border-indigo-200 bg-indigo-50/80 p-3.5 space-y-2">
+              <div className="flex items-center justify-between text-xs font-bold text-indigo-800">
+                <span>{uploadingProgress}</span>
+                <DotsLoader light={false} />
+              </div>
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-indigo-200/70">
+                <div className="h-full w-2/3 rounded-full bg-gradient-to-r from-indigo-500 to-violet-500 animate-pulse" />
+              </div>
             </div>
           )}
 

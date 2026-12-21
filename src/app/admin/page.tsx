@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { BrandLogo } from "@/components/BrandLogo";
 import { DiscussionRoom } from "@/components/DiscussionRoom";
+import { ClassroomLoader } from "@/components/ui/Loaders";
 import { NotesManager } from "@/components/admin/NotesManager";
 import {
   AssignmentsManager,
@@ -185,14 +186,11 @@ export default function AdminDashboardPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50">
-        <div className="flex flex-col items-center gap-3">
-          <div className="h-10 w-10 animate-spin rounded-full border-4 border-amber-200 border-t-amber-600" />
-          <p className="text-sm font-bold text-slate-600">
-            Loading Teacher Control Panel...
-          </p>
-        </div>
-      </div>
+      <ClassroomLoader
+        accent="amber"
+        title="Academic Coach Control Panel"
+        subtitle="Syncing students, notes & class discussions..."
+      />
     );
   }
 

@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
+import { DotsLoader } from "@/components/ui/Loaders";
 import { siteConfig } from "@/lib/site-config";
 import { buildWhatsAppUrl } from "@/lib/constants";
 
@@ -188,8 +189,17 @@ function LoginFormContent() {
             disabled={loading}
             className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-indigo-600 py-3.5 text-sm font-extrabold text-white shadow-md shadow-indigo-500/25 hover:bg-indigo-700 transition-colors disabled:opacity-60"
           >
-            <LogIn className="h-4 w-4" />
-            {loading ? "Signing In..." : "Enter Classroom"}
+            {loading ? (
+              <>
+                <span>Signing In</span>
+                <DotsLoader light />
+              </>
+            ) : (
+              <>
+                <LogIn className="h-4 w-4" />
+                <span>Enter Classroom</span>
+              </>
+            )}
           </button>
 
           <div className="pt-2 space-y-2 text-center text-xs text-slate-600">
@@ -260,8 +270,17 @@ function LoginFormContent() {
             disabled={loading}
             className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 py-3.5 text-sm font-extrabold text-white shadow-md shadow-amber-500/25 hover:from-amber-600 hover:to-orange-600 transition-all disabled:opacity-60"
           >
-            <ShieldCheck className="h-4 w-4" />
-            {loading ? "Verifying..." : "Login to Admin Dashboard"}
+            {loading ? (
+              <>
+                <span>Verifying Coach Access</span>
+                <DotsLoader light />
+              </>
+            ) : (
+              <>
+                <ShieldCheck className="h-4 w-4" />
+                <span>Login to Admin Dashboard</span>
+              </>
+            )}
           </button>
         </form>
       )}
@@ -276,8 +295,11 @@ export default function LoginPage() {
       <main className="flex-1 flex items-center justify-center px-4 py-12">
         <Suspense
           fallback={
-            <div className="w-full max-w-md rounded-3xl bg-white p-8 text-center text-sm text-slate-500">
-              Loading login...
+            <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-8 space-y-4 shadow-sm">
+              <div className="h-10 rounded-2xl bg-slate-100 animate-pulse" />
+              <div className="h-12 rounded-2xl bg-slate-100 animate-pulse" />
+              <div className="h-12 rounded-2xl bg-slate-100 animate-pulse" />
+              <div className="h-12 rounded-2xl bg-indigo-100 animate-pulse" />
             </div>
           }
         >

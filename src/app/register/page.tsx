@@ -19,6 +19,7 @@ import {
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { AvatarCropperModal } from "@/components/AvatarCropperModal";
+import { DotsLoader } from "@/components/ui/Loaders";
 import { CLASS_LEVELS, STREAMS } from "@/lib/constants";
 import { siteConfig } from "@/lib/site-config";
 
@@ -350,9 +351,18 @@ export default function StudentRegisterPage() {
               disabled={loading}
               className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-indigo-600 to-violet-600 py-4 text-base font-extrabold text-white shadow-lg shadow-indigo-500/25 hover:from-indigo-700 hover:to-violet-700 transition-all disabled:opacity-60"
             >
-              <UserPlus className="h-5 w-5" />
-              {loading ? "Creating Your Account..." : "Complete Registration"}
-              <ArrowRight className="h-5 w-5" />
+              {loading ? (
+                <>
+                  <span>Creating Your Account</span>
+                  <DotsLoader light />
+                </>
+              ) : (
+                <>
+                  <UserPlus className="h-5 w-5" />
+                  <span>Complete Registration</span>
+                  <ArrowRight className="h-5 w-5" />
+                </>
+              )}
             </button>
 
             <p className="text-center text-sm text-slate-600">
