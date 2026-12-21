@@ -50,11 +50,14 @@ export async function GET(req: Request) {
         .limit(50)
         .lean();
 
-      return NextResponse.json({
-        classLevel: targetClass,
-        messages: newer.map((m) => ({ ...m, id: String(m._id) })),
-        hasMore: false,
-      });
+      return NextResponse.json(
+        {
+          classLevel: targetClass,
+          messages: newer.map((m) => ({ ...m, id: String(m._id) })),
+          hasMore: false,
+        },
+        { headers: { "Cache-Control": "no-store, max-age=0" } }
+      );
     }
 
     if (before) {
@@ -74,11 +77,14 @@ export async function GET(req: Request) {
     const slice = hasMore ? rows.slice(0, limit) : rows;
     slice.reverse(); // Chronological order for chat UI
 
-    return NextResponse.json({
-      classLevel: targetClass,
-      messages: slice.map((m) => ({ ...m, id: String(m._id) })),
-      hasMore,
-    });
+    return NextResponse.json(
+      {
+        classLevel: targetClass,
+        messages: slice.map((m) => ({ ...m, id: String(m._id) })),
+        hasMore,
+      },
+      { headers: { "Cache-Control": "no-store, max-age=0" } }
+    );
   } catch (err) {
     return handleApiError(err);
   }
@@ -134,8 +140,11 @@ export async function POST(req: Request) {
     const settings = await SiteSettingModel.findOne({ key: "main" })
       .select("teacherName")
       .lean();
+    const rawTeacherName = settings?.teacherName?.trim() || "";
     const coachDisplayName =
-      settings?.teacherName || siteConfig.teacherName || "Academic Coach";
+      rawTeacherName && rawTeacherName !== "Respected Tuition Sir"
+        ? rawTeacherName
+        : siteConfig.teacherName || "Academic Coach";
 
     const created = await DiscussionMessageModel.create({
       classLevel: requestedClass,
