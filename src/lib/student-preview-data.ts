@@ -1,6 +1,22 @@
 import type { NoteItem } from "@/components/student/NoteViewerModal";
 import type { AssignmentItem } from "@/components/student/AssignmentSubmitModal";
 import type { TestItem } from "@/components/student/TestRunnerModal";
+import type { NoticeItem } from "@/components/admin/NoticesManager";
+
+export const PREVIEW_NOTICES: NoticeItem[] = [
+  {
+    id: "prev-notice-1",
+    title: "Sunday Extra Revision Class at 8:00 AM",
+    message:
+      "All Class 10 students are requested to attend Sunday's Math & Science revision batch with their Geometry box.\nদেওবাৰে ৰাতিপুৱা ৮ বজাত গণিত আৰু বিজ্ঞানৰ বিশেষ ৰিভিজন ক্লাছ হ'ব।",
+    priority: "important",
+    isPinned: true,
+    classes: [10],
+    streams: [],
+    attachment: null,
+    createdAt: new Date().toISOString(),
+  },
+];
 
 export const PREVIEW_STUDENT = {
   userId: "preview-student",

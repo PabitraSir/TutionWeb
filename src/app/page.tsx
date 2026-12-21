@@ -22,6 +22,7 @@ import {
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { AdBanner } from "@/components/AdBanner";
+import { AppDownloadButton } from "@/components/AppDownloadModal";
 import { siteConfig } from "@/lib/site-config";
 import { buildWhatsAppUrl } from "@/lib/constants";
 
@@ -41,6 +42,10 @@ export default function HomePage() {
     enabled: siteConfig.adsense.enabled,
     publisherId: siteConfig.adsense.publisherId,
   });
+  const [apkConfig, setApkConfig] = useState({
+    apkUrl: siteConfig.apkUrl,
+    apkVersion: siteConfig.apkVersion,
+  });
 
   useEffect(() => {
     fetch("/api/settings")
@@ -52,6 +57,10 @@ export default function HomePage() {
           setAdsenseConfig({
             enabled: Boolean(d.settings.adsenseEnabled),
             publisherId: d.settings.adsensePublisherId || siteConfig.adsense.publisherId,
+          });
+          setApkConfig({
+            apkUrl: d.settings.apkUrl || "",
+            apkVersion: d.settings.apkVersion || "v1.0",
           });
         }
       })
@@ -199,6 +208,10 @@ export default function HomePage() {
                     <ShieldCheck className="h-4 w-4" />
                     Coach (Admin) Login
                   </Link>
+                  <AppDownloadButton
+                    apkUrl={apkConfig.apkUrl}
+                    apkVersion={apkConfig.apkVersion}
+                  />
                 </motion.div>
               </div>
 

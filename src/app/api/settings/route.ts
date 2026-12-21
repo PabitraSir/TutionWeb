@@ -4,19 +4,23 @@ import { SiteSettingModel } from "@/models/SiteSetting";
 import { siteConfig } from "@/lib/site-config";
 import { handleApiError, requireAdmin } from "@/lib/api-helpers";
 
+function defaultSettings() {
+  return {
+    siteName: siteConfig.name,
+    tagline: siteConfig.tagline,
+    teacherName: siteConfig.teacherName,
+    whatsappDisplay: siteConfig.whatsappDisplay,
+    adsenseEnabled: siteConfig.adsense.enabled,
+    adsensePublisherId: siteConfig.adsense.publisherId,
+    apkUrl: siteConfig.apkUrl,
+    apkVersion: siteConfig.apkVersion,
+  };
+}
+
 export async function GET() {
   try {
     if (!isMongoConfigured()) {
-      return NextResponse.json({
-        settings: {
-          siteName: siteConfig.name,
-          tagline: siteConfig.tagline,
-          teacherName: siteConfig.teacherName,
-          whatsappDisplay: siteConfig.whatsappDisplay,
-          adsenseEnabled: siteConfig.adsense.enabled,
-          adsensePublisherId: siteConfig.adsense.publisherId,
-        },
-      });
+      return NextResponse.json({ settings: defaultSettings() });
     }
 
     await connectDB();
@@ -34,19 +38,12 @@ export async function GET() {
             : siteConfig.adsense.enabled,
         adsensePublisherId:
           doc?.adsensePublisherId || siteConfig.adsense.publisherId,
+        apkUrl: doc?.apkUrl || siteConfig.apkUrl,
+        apkVersion: doc?.apkVersion || siteConfig.apkVersion,
       },
     });
   } catch {
-    return NextResponse.json({
-      settings: {
-        siteName: siteConfig.name,
-        tagline: siteConfig.tagline,
-        teacherName: siteConfig.teacherName,
-        whatsappDisplay: siteConfig.whatsappDisplay,
-        adsenseEnabled: siteConfig.adsense.enabled,
-        adsensePublisherId: siteConfig.adsense.publisherId,
-      },
-    });
+    return NextResponse.json({ settings: defaultSettings() });
   }
 }
 
@@ -68,6 +65,8 @@ export async function PATCH(req: Request) {
         whatsappDisplay: String(body?.whatsappDisplay || "").trim(),
         adsenseEnabled: Boolean(body?.adsenseEnabled),
         adsensePublisherId: String(body?.adsensePublisherId || "").trim(),
+        apkUrl: String(body?.apkUrl || "").trim(),
+        apkVersion: String(body?.apkVersion || "v1.0").trim(),
       },
       { upsert: true, new: true }
     );

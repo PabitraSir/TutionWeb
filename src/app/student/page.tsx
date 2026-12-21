@@ -19,10 +19,13 @@ import {
   CheckCircle2,
   Clock,
   Sparkles,
+  Megaphone,
+  Pin,
 } from "lucide-react";
 import { BrandLogo } from "@/components/BrandLogo";
 import { PushPermissionBanner } from "@/components/PushPermissionBanner";
 import { AdBanner } from "@/components/AdBanner";
+import { AppDownloadButton } from "@/components/AppDownloadModal";
 import {
   NoteViewerModal,
   type NoteItem,
@@ -35,11 +38,14 @@ import {
   TestRunnerModal,
   type TestItem,
 } from "@/components/student/TestRunnerModal";
+import { StudentProfilePanel } from "@/components/student/StudentProfilePanel";
+import type { NoticeItem } from "@/components/admin/NoticesManager";
 import { siteConfig } from "@/lib/site-config";
 import { buildWhatsAppUrl } from "@/lib/constants";
 import {
   PREVIEW_ASSIGNMENTS,
   PREVIEW_NOTES,
+  PREVIEW_NOTICES,
   PREVIEW_NOTIFICATIONS,
   PREVIEW_STUDENT,
   PREVIEW_TESTS,
@@ -70,15 +76,19 @@ function StudentDashboardContent() {
   const searchParams = useSearchParams();
   const isPreview = searchParams.get("preview") === "1";
   const initialTab =
-    (searchParams.get("tab") as "notes" | "assignments" | "tests" | "profile") ||
-    "notes";
+    (searchParams.get("tab") as
+      | "notes"
+      | "assignments"
+      | "tests"
+      | "notices"
+      | "profile") || "notes";
 
   const [user, setUser] = useState<StudentUser | null>(
     isPreview ? PREVIEW_STUDENT : null
   );
   const [loading, setLoading] = useState(!isPreview);
   const [activeTab, setActiveTab] = useState<
-    "notes" | "assignments" | "tests" | "profile"
+    "notes" | "assignments" | "tests" | "notices" | "profile"
   >(initialTab);
 
   const [notes, setNotes] = useState<NoteItem[]>(
@@ -90,6 +100,13 @@ function StudentDashboardContent() {
   const [tests, setTests] = useState<TestItem[]>(
     isPreview ? PREVIEW_TESTS : []
   );
+  const [notices, setNotices] = useState<NoticeItem[]>(
+    isPreview ? PREVIEW_NOTICES : []
+  );
+  const [apkConfig, setApkConfig] = useState<{
+    apkUrl: string;
+    apkVersion: string;
+  }>({ apkUrl: siteConfig.apkUrl, apkVersion: siteConfig.apkVersion });
   const [notifications, setNotifications] = useState<NotificationItem[]>(
     isPreview ? PREVIEW_NOTIFICATIONS : []
   );
@@ -116,25 +133,44 @@ function StudentDashboardContent() {
       }
       setUser(meData.user);
 
-      const [notesRes, assignRes, testsRes, notifRes] = await Promise.all([
-        fetch("/api/notes"),
-        fetch("/api/assignments"),
-        fetch("/api/tests"),
-        fetch("/api/notifications"),
-      ]);
+      const [notesRes, assignRes, testsRes, noticesRes, notifRes, setRes] =
+        await Promise.all([
+          fetch("/api/notes"),
+          fetch("/api/assignments"),
+          fetch("/api/tests"),
+          fetch("/api/notices"),
+          fetch("/api/notifications"),
+          fetch("/api/settings"),
+        ]);
 
-      const [notesData, assignData, testsData, notifData] = await Promise.all([
+      const [
+        notesData,
+        assignData,
+        testsData,
+        noticesData,
+        notifData,
+        setData,
+      ] = await Promise.all([
         notesRes.json(),
         assignRes.json(),
         testsRes.json(),
+        noticesRes.json(),
         notifRes.json(),
+        setRes.json(),
       ]);
 
       setNotes(notesData.notes || []);
       setAssignments(assignData.assignments || []);
       setTests(testsData.tests || []);
+      setNotices(noticesData.notices || []);
       setNotifications(notifData.notifications || []);
       setUnreadCount(notifData.unreadCount || 0);
+      if (setData?.settings) {
+        setApkConfig({
+          apkUrl: setData.settings.apkUrl || "",
+          apkVersion: setData.settings.apkVersion || "v1.0",
+        });
+      }
     } finally {
       setLoading(false);
     }
@@ -244,12 +280,20 @@ function StudentDashboardContent() {
       icon: Award,
     },
     {
+      id: "notices" as const,
+      label: "Notice Board",
+      count: notices.length,
+      icon: Megaphone,
+    },
+    {
       id: "profile" as const,
       label: "My Profile",
       count: null,
       icon: User,
     },
   ];
+
+  const pinnedNotice = notices.find((n) => n.isPinned) || null;
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50">
@@ -311,6 +355,8 @@ function StudentDashboardContent() {
                               else if (n.type === "assignment")
                                 setActiveTab("assignments");
                               else if (n.type === "test") setActiveTab("tests");
+                              else if (n.type === "announcement")
+                                setActiveTab("notices");
                             }}
                             className="w-full rounded-xl border border-slate-100 bg-slate-50 p-2.5 text-left hover:bg-indigo-50 transition-colors"
                           >
@@ -327,6 +373,14 @@ function StudentDashboardContent() {
                   </motion.div>
                 )}
               </AnimatePresence>
+            </div>
+
+            <div className="hidden md:block">
+              <AppDownloadButton
+                apkUrl={apkConfig.apkUrl}
+                apkVersion={apkConfig.apkVersion}
+                variant="compact"
+              />
             </div>
 
             <a
@@ -420,8 +474,44 @@ function StudentDashboardContent() {
         {/* Mobile Push Permission Opt-In */}
         <PushPermissionBanner />
 
+        {/* Pinned Notice Banner */}
+        {pinnedNotice && activeTab !== "notices" && (
+          <div className="mb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 shadow-xs">
+            <div className="flex items-start gap-3">
+              <div className="rounded-xl bg-amber-500 p-2 text-white shrink-0">
+                <Megaphone className="h-4 w-4" />
+              </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-amber-800">
+                    Pinned Notice
+                  </span>
+                  {pinnedNotice.priority === "urgent" && (
+                    <span className="rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-extrabold text-white">
+                      URGENT
+                    </span>
+                  )}
+                </div>
+                <p className="text-sm font-extrabold text-slate-900">
+                  {pinnedNotice.title}
+                </p>
+                <p className="text-xs text-slate-700 line-clamp-2 mt-0.5">
+                  {pinnedNotice.message}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setActiveTab("notices")}
+              className="self-end sm:self-center shrink-0 rounded-xl bg-amber-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-amber-700"
+            >
+              View Notice Board
+            </button>
+          </div>
+        )}
+
         {/* Big Friendly Tabs */}
-        <div className="mb-6 grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+        <div className="mb-6 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
           {tabs.map((tab) => {
             const active = activeTab === tab.id;
             return (
@@ -707,60 +797,89 @@ function StudentDashboardContent() {
           </div>
         )}
 
-        {activeTab === "profile" && (
-          <div className="mx-auto max-w-xl rounded-3xl border border-slate-200 bg-white p-6 sm:p-8 shadow-sm space-y-5">
-            <div className="flex items-center gap-4">
-              <div className="h-20 w-20 overflow-hidden rounded-full border-2 border-indigo-200 bg-indigo-50 flex items-center justify-center shrink-0">
-                {user.avatar ? (
-                  <img
-                    src={user.avatar}
-                    alt={user.name}
-                    className="h-full w-full object-cover"
-                  />
-                ) : (
-                  <User className="h-10 w-10 text-indigo-400" />
-                )}
-              </div>
-              <div>
-                <h2 className="text-xl font-extrabold text-slate-900">
-                  {user.name}
-                </h2>
-                <p className="text-sm font-bold text-indigo-700">
-                  Class {user.classLevel}
-                  {user.stream ? ` (${user.stream})` : ""}
-                </p>
-                {user.schoolName && (
-                  <p className="text-xs font-semibold text-slate-700 mt-0.5">
-                    School/College: {user.schoolName}
-                  </p>
-                )}
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Mobile: {user.mobile}
+        {activeTab === "notices" && (
+          <div className="space-y-4">
+            {notices.length === 0 ? (
+              <div className="rounded-3xl border border-slate-200 bg-white p-10 text-center">
+                <Megaphone className="mx-auto h-10 w-10 text-slate-300 mb-3" />
+                <p className="text-base font-bold text-slate-700">
+                  No notices for Class {user.classLevel}
+                  {user.stream ? ` (${user.stream})` : ""} right now.
                 </p>
               </div>
-            </div>
-
-            <div className="rounded-2xl bg-amber-50 border border-amber-200 p-4 space-y-1.5">
-              <p className="text-sm font-bold text-amber-900">
-                Daily Tip for Success
-              </p>
-              <p className="text-xs text-amber-800 leading-relaxed">
-                Open this portal for just 15 minutes every evening, revise
-                today&apos;s Notes, and submit Homework photos regularly. If
-                anything feels hard, message your Academic Coach on WhatsApp!
-              </p>
-            </div>
-
-            <a
-              href={waCoach}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center justify-center gap-2 rounded-2xl bg-emerald-600 py-3 text-sm font-bold text-white hover:bg-emerald-700"
-            >
-              <MessageCircle className="h-5 w-5" />
-              Message Academic Coach ({siteConfig.whatsappDisplay})
-            </a>
+            ) : (
+              <div className="space-y-3">
+                {notices.map((n) => (
+                  <div
+                    key={n.id}
+                    className={`rounded-3xl border p-5 shadow-xs space-y-2 ${
+                      n.priority === "urgent"
+                        ? "border-rose-200 bg-rose-50/60"
+                        : n.priority === "important"
+                        ? "border-amber-200 bg-amber-50/50"
+                        : "border-slate-200 bg-white"
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-extrabold uppercase ${
+                          n.priority === "urgent"
+                            ? "bg-rose-600 text-white"
+                            : n.priority === "important"
+                            ? "bg-amber-500 text-white"
+                            : "bg-indigo-100 text-indigo-700"
+                        }`}
+                      >
+                        {n.priority}
+                      </span>
+                      {n.isPinned && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-white border border-amber-200 px-2.5 py-0.5 text-[11px] font-bold text-amber-800">
+                          <Pin className="h-3 w-3" />
+                          Pinned
+                        </span>
+                      )}
+                      <span className="text-xs text-slate-500">
+                        {new Date(n.createdAt).toLocaleDateString("en-IN")}
+                      </span>
+                    </div>
+                    <h3 className="text-lg font-extrabold text-slate-900">
+                      {n.title}
+                    </h3>
+                    <p className="text-sm text-slate-700 whitespace-pre-wrap leading-relaxed">
+                      {n.message}
+                    </p>
+                    {n.attachment && (
+                      <a
+                        href={`/api/files/${n.attachment.fileId}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-indigo-700"
+                      >
+                        <FileText className="h-4 w-4" />
+                        Open Attachment: {n.attachment.name}
+                      </a>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
+        )}
+
+        {activeTab === "profile" && (
+          <StudentProfilePanel
+            user={user}
+            waCoach={waCoach}
+            isPreview={isPreview}
+            apkUrl={apkConfig.apkUrl}
+            apkVersion={apkConfig.apkVersion}
+            onUpdated={(updated) => {
+              setUser(updated);
+              if (!isPreview) {
+                loadAll();
+              }
+            }}
+          />
         )}
 
         <AdBanner />

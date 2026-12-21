@@ -13,6 +13,10 @@ export const siteConfig = {
   whatsappNumberRaw: "919957099194",
   whatsappDisplay: "+91 99570 99194",
 
+  // Android APK download URL (can also be set in Admin -> Site & App Settings)
+  apkUrl: "",
+  apkVersion: "v1.0",
+
   // Future Google AdSense integration: set enabled=true and add your Publisher ID
   adsense: {
     enabled: false,

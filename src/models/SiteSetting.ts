@@ -9,6 +9,8 @@ const SiteSettingSchema = new Schema(
     whatsappDisplay: { type: String, default: "" },
     adsenseEnabled: { type: Boolean, default: false },
     adsensePublisherId: { type: String, default: "" },
+    apkUrl: { type: String, default: "" },
+    apkVersion: { type: String, default: "v1.0" },
   },
   { timestamps: true }
 );

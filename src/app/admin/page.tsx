@@ -17,6 +17,8 @@ import {
   CheckCircle2,
   AlertTriangle,
   Sparkles,
+  Megaphone,
+  Upload,
 } from "lucide-react";
 import { BrandLogo } from "@/components/BrandLogo";
 import { NotesManager } from "@/components/admin/NotesManager";
@@ -29,6 +31,10 @@ import {
   StudentsManager,
   type RegisteredStudent,
 } from "@/components/admin/StudentsManager";
+import {
+  NoticesManager,
+  type NoticeItem,
+} from "@/components/admin/NoticesManager";
 import { AdminTrainingHub } from "@/components/admin/AdminTrainingHub";
 import type { NoteItem } from "@/components/student/NoteViewerModal";
 import { siteConfig } from "@/lib/site-config";
@@ -38,6 +44,7 @@ type AdminTab =
   | "notes"
   | "assignments"
   | "tests"
+  | "notices"
   | "students"
   | "training"
   | "settings";
@@ -50,18 +57,22 @@ export default function AdminDashboardPage() {
   const [notes, setNotes] = useState<NoteItem[]>([]);
   const [assignments, setAssignments] = useState<AdminAssignment[]>([]);
   const [tests, setTests] = useState<AdminTest[]>([]);
+  const [notices, setNotices] = useState<NoticeItem[]>([]);
   const [students, setStudents] = useState<RegisteredStudent[]>([]);
   const [health, setHealth] = useState<{
     dbConnected: boolean;
     webPushConfigured: boolean;
   }>({ dbConnected: true, webPushConfigured: false });
 
-  // Site & AdSense Settings
+  // Site, AdSense & APK Settings
   const [siteName, setSiteName] = useState(siteConfig.name);
   const [tagline, setTagline] = useState(siteConfig.tagline);
   const [teacherName, setTeacherName] = useState(siteConfig.teacherName);
   const [adsenseEnabled, setAdsenseEnabled] = useState(false);
   const [adsensePubId, setAdsensePubId] = useState("");
+  const [apkUrl, setApkUrl] = useState("");
+  const [apkVersion, setApkVersion] = useState("v1.0");
+  const [uploadingApk, setUploadingApk] = useState(false);
   const [settingsSaved, setSettingsSaved] = useState(false);
 
   const loadAll = useCallback(async () => {
@@ -73,27 +84,31 @@ export default function AdminDashboardPage() {
         return;
       }
 
-      const [nRes, aRes, tRes, sRes, hRes, setRes] = await Promise.all([
+      const [nRes, aRes, tRes, notRes, sRes, hRes, setRes] = await Promise.all([
         fetch("/api/notes"),
         fetch("/api/assignments"),
         fetch("/api/tests"),
+        fetch("/api/notices"),
         fetch("/api/students"),
         fetch("/api/health"),
         fetch("/api/settings"),
       ]);
 
-      const [nData, aData, tData, sData, hData, setData] = await Promise.all([
-        nRes.json(),
-        aRes.json(),
-        tRes.json(),
-        sRes.json(),
-        hRes.json(),
-        setRes.json(),
-      ]);
+      const [nData, aData, tData, notData, sData, hData, setData] =
+        await Promise.all([
+          nRes.json(),
+          aRes.json(),
+          tRes.json(),
+          notRes.json(),
+          sRes.json(),
+          hRes.json(),
+          setRes.json(),
+        ]);
 
       setNotes(nData.notes || []);
       setAssignments(aData.assignments || []);
       setTests(tData.tests || []);
+      setNotices(notData.notices || []);
       setStudents(sData.students || []);
       setHealth({
         dbConnected: Boolean(hData.dbConnected),
@@ -106,6 +121,8 @@ export default function AdminDashboardPage() {
         setTeacherName(setData.settings.teacherName || siteConfig.teacherName);
         setAdsenseEnabled(Boolean(setData.settings.adsenseEnabled));
         setAdsensePubId(setData.settings.adsensePublisherId || "");
+        setApkUrl(setData.settings.apkUrl || "");
+        setApkVersion(setData.settings.apkVersion || "v1.0");
       }
     } finally {
       setLoading(false);
@@ -121,6 +138,26 @@ export default function AdminDashboardPage() {
     router.push("/login?role=admin");
   };
 
+  const handleUploadApk = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingApk(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await fetch("/api/upload", { method: "POST", body: fd });
+      const data = await res.json();
+      if (res.ok && data.file?.url) {
+        setApkUrl(data.file.url);
+      } else {
+        alert(data.error || "APK upload failed. Use an external link if file is over 4 MB.");
+      }
+    } finally {
+      setUploadingApk(false);
+      e.target.value = "";
+    }
+  };
+
   const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
     setSettingsSaved(false);
@@ -133,6 +170,8 @@ export default function AdminDashboardPage() {
         teacherName,
         adsenseEnabled,
         adsensePublisherId: adsensePubId,
+        apkUrl,
+        apkVersion,
       }),
     });
     if (res.ok) {
@@ -160,9 +199,10 @@ export default function AdminDashboardPage() {
       { id: "notes", label: "Upload Notes", icon: BookOpen },
       { id: "assignments", label: "Homework", icon: ClipboardCheck },
       { id: "tests", label: "Tests & Marks", icon: Award },
+      { id: "notices", label: "Notice Board", icon: Megaphone },
       { id: "students", label: "All Students", icon: Users },
       { id: "training", label: "Coach Training", icon: GraduationCap },
-      { id: "settings", label: "Site & Ads", icon: Settings },
+      { id: "settings", label: "Site, Ads & APK", icon: Settings },
     ];
 
   const pendingTests = tests.reduce(
@@ -253,7 +293,7 @@ export default function AdminDashboardPage() {
             </div>
 
             {/* KPI Cards */}
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
               <button
                 type="button"
                 onClick={() => setTab("students")}
@@ -309,6 +349,20 @@ export default function AdminDashboardPage() {
                   Online Tests ({pendingTests} pending checking)
                 </p>
               </button>
+
+              <button
+                type="button"
+                onClick={() => setTab("notices")}
+                className="text-left rounded-3xl border border-slate-200 bg-white p-5 hover:border-indigo-300 hover:shadow-md transition-all"
+              >
+                <Megaphone className="h-7 w-7 text-rose-600 mb-3" />
+                <p className="text-3xl font-extrabold text-slate-900">
+                  {notices.length}
+                </p>
+                <p className="text-xs font-bold text-slate-500 mt-1">
+                  Notice Board Posts
+                </p>
+              </button>
             </div>
 
             {/* System Health Status */}
@@ -361,6 +415,9 @@ export default function AdminDashboardPage() {
           <AssignmentsManager assignments={assignments} onRefresh={loadAll} />
         )}
         {tab === "tests" && <TestsManager tests={tests} onRefresh={loadAll} />}
+        {tab === "notices" && (
+          <NoticesManager notices={notices} onRefresh={loadAll} />
+        )}
         {tab === "students" && (
           <StudentsManager students={students} onRefresh={loadAll} />
         )}
@@ -373,11 +430,11 @@ export default function AdminDashboardPage() {
           >
             <div>
               <h2 className="text-xl font-extrabold text-slate-900">
-                Website Branding &amp; Google AdSense Settings
+                Website Branding, Google AdSense &amp; Android APK
               </h2>
               <p className="text-xs text-slate-500 mt-0.5">
-                Update website name, teacher name, or enable Google AdSense
-                anytime without editing code.
+                Update website name, coach name, Android APK download link, or
+                Google AdSense anytime.
               </p>
             </div>
 
@@ -422,6 +479,45 @@ export default function AdminDashboardPage() {
                 onChange={(e) => setTeacherName(e.target.value)}
                 className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm"
               />
+            </div>
+
+            <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4 space-y-3">
+              <div>
+                <p className="text-sm font-extrabold text-emerald-950">
+                  Android App (.apk) Download Link
+                </p>
+                <p className="text-xs text-emerald-800">
+                  Paste your `.apk` link (Google Drive / GitHub Releases) or
+                  upload a small `.apk` file so students can download the Android
+                  APK directly.
+                </p>
+              </div>
+              <div className="grid gap-2 sm:grid-cols-3">
+                <input
+                  type="text"
+                  value={apkUrl}
+                  onChange={(e) => setApkUrl(e.target.value)}
+                  placeholder="https://... or /api/files/..."
+                  className="sm:col-span-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm"
+                />
+                <input
+                  type="text"
+                  value={apkVersion}
+                  onChange={(e) => setApkVersion(e.target.value)}
+                  placeholder="Version (e.g. v1.0)"
+                  className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm"
+                />
+              </div>
+              <label className="cursor-pointer inline-flex items-center gap-1.5 rounded-xl border border-emerald-300 bg-white px-3.5 py-2 text-xs font-bold text-emerald-800 hover:bg-emerald-100">
+                <Upload className="h-4 w-4" />
+                {uploadingApk ? "Uploading APK..." : "Upload .apk File (Under 4 MB)"}
+                <input
+                  type="file"
+                  accept=".apk,application/vnd.android.package-archive"
+                  onChange={handleUploadApk}
+                  className="hidden"
+                />
+              </label>
             </div>
 
             <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 space-y-3">
