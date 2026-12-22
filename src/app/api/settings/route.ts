@@ -68,15 +68,17 @@ export async function PATCH(req: Request) {
     const updated = await SiteSettingModel.findOneAndUpdate(
       { key: "main" },
       {
-        key: "main",
-        siteName: String(body?.siteName || "").trim(),
-        tagline: String(body?.tagline || "").trim(),
-        teacherName: String(body?.teacherName || "").trim(),
-        whatsappDisplay: String(body?.whatsappDisplay || "").trim(),
-        adsenseEnabled: Boolean(body?.adsenseEnabled),
-        adsensePublisherId: String(body?.adsensePublisherId || "").trim(),
-        apkUrl: String(body?.apkUrl || "").trim(),
-        apkVersion: String(body?.apkVersion || "v1.0").trim(),
+        $set: {
+          key: "main",
+          siteName: String(body?.siteName || "").trim(),
+          tagline: String(body?.tagline || "").trim(),
+          teacherName: String(body?.teacherName || "").trim(),
+          whatsappDisplay: String(body?.whatsappDisplay || "").trim(),
+          adsenseEnabled: Boolean(body?.adsenseEnabled),
+          adsensePublisherId: String(body?.adsensePublisherId || "").trim(),
+          apkUrl: String(body?.apkUrl || "").trim(),
+          apkVersion: String(body?.apkVersion || "v1.0").trim(),
+        },
       },
       { upsert: true, new: true }
     );

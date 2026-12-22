@@ -11,6 +11,8 @@ const SiteSettingSchema = new Schema(
     adsensePublisherId: { type: String, default: "" },
     apkUrl: { type: String, default: "" },
     apkVersion: { type: String, default: "v1.0" },
+    adminUsername: { type: String, default: "" },
+    adminPasswordHash: { type: String, default: "" },
   },
   { timestamps: true }
 );

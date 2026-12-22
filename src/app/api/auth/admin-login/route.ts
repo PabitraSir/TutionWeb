@@ -1,9 +1,6 @@
 import { NextResponse } from "next/server";
-import {
-  AUTH_COOKIE_NAME,
-  getAdminCredentials,
-  signSessionToken,
-} from "@/lib/auth";
+import { AUTH_COOKIE_NAME, signSessionToken } from "@/lib/auth";
+import { verifyAdminLogin } from "@/lib/admin-credentials";
 import { jsonError } from "@/lib/api-helpers";
 import { siteConfig } from "@/lib/site-config";
 
@@ -13,15 +10,17 @@ export async function POST(req: Request) {
     const username = String(body?.username || "").trim().toLowerCase();
     const password = String(body?.password || "");
 
-    const creds = getAdminCredentials();
-    if (username !== creds.username || password !== creds.password) {
-      return jsonError("Invalid Teacher username or password.", 401);
+    const result = await verifyAdminLogin(username, password);
+    if (!result.valid) {
+      return jsonError("Invalid Academic Coach username or password.", 401);
     }
+
+    const coachDisplayName = result.teacherName || siteConfig.teacherName;
 
     const token = await signSessionToken({
       role: "admin",
       userId: "admin-sir",
-      name: siteConfig.teacherName,
+      name: coachDisplayName,
     });
 
     const res = NextResponse.json({
@@ -29,7 +28,7 @@ export async function POST(req: Request) {
       user: {
         role: "admin",
         userId: "admin-sir",
-        name: siteConfig.teacherName,
+        name: coachDisplayName,
       },
     });
 

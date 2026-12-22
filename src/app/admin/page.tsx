@@ -20,10 +20,14 @@ import {
   Megaphone,
   Upload,
   MessageSquare,
+  KeyRound,
+  Eye,
+  EyeOff,
+  ShieldCheck,
 } from "lucide-react";
 import { BrandLogo } from "@/components/BrandLogo";
 import { DiscussionRoom } from "@/components/DiscussionRoom";
-import { ClassroomLoader } from "@/components/ui/Loaders";
+import { ClassroomLoader, DotsLoader } from "@/components/ui/Loaders";
 import { NotesManager } from "@/components/admin/NotesManager";
 import {
   AssignmentsManager,
@@ -79,6 +83,21 @@ export default function AdminDashboardPage() {
   const [uploadingApk, setUploadingApk] = useState(false);
   const [settingsSaved, setSettingsSaved] = useState(false);
 
+  // Admin Login Credentials (Username & Password)
+  const [adminUsername, setAdminUsername] = useState("");
+  const [hasCustomCreds, setHasCustomCreds] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newUsername, setNewUsername] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmNewPassword, setConfirmNewPassword] = useState("");
+  const [showCurrentPw, setShowCurrentPw] = useState(false);
+  const [showNewPw, setShowNewPw] = useState(false);
+  const [savingCreds, setSavingCreds] = useState(false);
+  const [credsMessage, setCredsMessage] = useState<{
+    type: "success" | "error";
+    text: string;
+  } | null>(null);
+
   const loadAll = useCallback(async () => {
     try {
       const meRes = await fetch("/api/auth/me");
@@ -88,17 +107,19 @@ export default function AdminDashboardPage() {
         return;
       }
 
-      const [nRes, aRes, tRes, notRes, sRes, hRes, setRes] = await Promise.all([
-        fetch("/api/notes"),
-        fetch("/api/assignments"),
-        fetch("/api/tests"),
-        fetch("/api/notices"),
-        fetch("/api/students"),
-        fetch("/api/health"),
-        fetch("/api/settings"),
-      ]);
+      const [nRes, aRes, tRes, notRes, sRes, hRes, setRes, credRes] =
+        await Promise.all([
+          fetch("/api/notes"),
+          fetch("/api/assignments"),
+          fetch("/api/tests"),
+          fetch("/api/notices"),
+          fetch("/api/students"),
+          fetch("/api/health"),
+          fetch("/api/settings"),
+          fetch("/api/auth/admin-credentials"),
+        ]);
 
-      const [nData, aData, tData, notData, sData, hData, setData] =
+      const [nData, aData, tData, notData, sData, hData, setData, credData] =
         await Promise.all([
           nRes.json(),
           aRes.json(),
@@ -107,6 +128,7 @@ export default function AdminDashboardPage() {
           sRes.json(),
           hRes.json(),
           setRes.json(),
+          credRes.json(),
         ]);
 
       setNotes(nData.notes || []);
@@ -127,6 +149,12 @@ export default function AdminDashboardPage() {
         setAdsensePubId(setData.settings.adsensePublisherId || "");
         setApkUrl(setData.settings.apkUrl || "");
         setApkVersion(setData.settings.apkVersion || "v1.0");
+      }
+
+      if (credData?.username) {
+        setAdminUsername(credData.username);
+        setNewUsername(credData.username);
+        setHasCustomCreds(Boolean(credData.isCustom));
       }
     } finally {
       setLoading(false);
@@ -181,6 +209,69 @@ export default function AdminDashboardPage() {
     if (res.ok) {
       setSettingsSaved(true);
       setTimeout(() => setSettingsSaved(false), 3000);
+    }
+  };
+
+  const handleUpdateCredentials = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setCredsMessage(null);
+
+    if (!currentPassword) {
+      setCredsMessage({
+        type: "error",
+        text: "Please enter your current password first.",
+      });
+      return;
+    }
+
+    if (newPassword && newPassword !== confirmNewPassword) {
+      setCredsMessage({
+        type: "error",
+        text: "New password and Confirm password do not match.",
+      });
+      return;
+    }
+
+    setSavingCreds(true);
+    try {
+      const res = await fetch("/api/auth/admin-credentials", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          currentPassword,
+          newUsername: newUsername.trim().toLowerCase(),
+          newPassword,
+        }),
+      });
+      const data = await res.json();
+
+      if (!res.ok) {
+        setCredsMessage({
+          type: "error",
+          text: data.error || "Failed to update admin login credentials.",
+        });
+        return;
+      }
+
+      setAdminUsername(data.username);
+      setNewUsername(data.username);
+      setHasCustomCreds(true);
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmNewPassword("");
+      setCredsMessage({
+        type: "success",
+        text: data.passwordChanged
+          ? `Username (${data.username}) & password updated! Use the new login next time.`
+          : `Username updated to "${data.username}"! Use it next time you log in.`,
+      });
+    } catch {
+      setCredsMessage({
+        type: "error",
+        text: "Network error while updating credentials.",
+      });
+    } finally {
+      setSavingCreds(false);
     }
   };
 
@@ -433,10 +524,11 @@ export default function AdminDashboardPage() {
         {tab === "training" && <AdminTrainingHub />}
 
         {tab === "settings" && (
-          <form
-            onSubmit={handleSaveSettings}
-            className="mx-auto max-w-2xl rounded-3xl border border-slate-200 bg-white p-6 sm:p-8 shadow-sm space-y-5"
-          >
+          <div className="mx-auto max-w-2xl space-y-6">
+            <form
+              onSubmit={handleSaveSettings}
+              className="rounded-3xl border border-slate-200 bg-white p-6 sm:p-8 shadow-sm space-y-5"
+            >
             <div>
               <h2 className="text-xl font-extrabold text-slate-900">
                 Website Branding, Google AdSense &amp; Android APK
@@ -562,6 +654,165 @@ export default function AdminDashboardPage() {
               Save Settings
             </button>
           </form>
+
+            <form
+              onSubmit={handleUpdateCredentials}
+              className="rounded-3xl border border-amber-200 bg-white p-6 sm:p-8 shadow-sm space-y-5"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="flex items-start gap-3">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-amber-100 text-amber-700">
+                    <KeyRound className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <h2 className="text-xl font-extrabold text-slate-900">
+                      Academic Coach Login &amp; Password
+                    </h2>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      Change your admin username or password anytime. Stored
+                      encrypted in MongoDB.
+                    </p>
+                  </div>
+                </div>
+
+                {adminUsername && (
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-bold text-amber-900">
+                    <ShieldCheck className="h-3.5 w-3.5 text-amber-600" />
+                    Current ID: <code className="font-extrabold">{adminUsername}</code>
+                    {hasCustomCreds ? " (Custom)" : " (Default)"}
+                  </span>
+                )}
+              </div>
+
+              {credsMessage && (
+                <div
+                  className={`flex items-center gap-2 rounded-2xl border p-3.5 text-sm font-bold ${
+                    credsMessage.type === "success"
+                      ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                      : "border-rose-200 bg-rose-50 text-rose-800"
+                  }`}
+                >
+                  {credsMessage.type === "success" ? (
+                    <CheckCircle2 className="h-5 w-5 shrink-0" />
+                  ) : (
+                    <AlertTriangle className="h-5 w-5 shrink-0" />
+                  )}
+                  <span>{credsMessage.text}</span>
+                </div>
+              )}
+
+              <div className="space-y-1.5">
+                <label className="text-sm font-bold text-slate-800">
+                  Current Password *
+                </label>
+                <div className="relative">
+                  <input
+                    type={showCurrentPw ? "text" : "password"}
+                    value={currentPassword}
+                    onChange={(e) => setCurrentPassword(e.target.value)}
+                    placeholder="Enter current admin password"
+                    required
+                    className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 pr-11 text-sm outline-none focus:border-amber-400 focus:bg-white"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowCurrentPw((v) => !v)}
+                    aria-label="Toggle current password visibility"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 rounded-lg p-1 text-slate-400 hover:text-slate-700"
+                  >
+                    {showCurrentPw ? (
+                      <EyeOff className="h-4 w-4" />
+                    ) : (
+                      <Eye className="h-4 w-4" />
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-sm font-bold text-slate-800">
+                  New Admin Username
+                </label>
+                <input
+                  type="text"
+                  value={newUsername}
+                  onChange={(e) => setNewUsername(e.target.value)}
+                  placeholder="e.g. pabitra.sir"
+                  minLength={3}
+                  maxLength={32}
+                  className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm outline-none focus:border-amber-400 focus:bg-white"
+                />
+                <p className="text-[11px] text-slate-500">
+                  3–32 characters (letters, numbers, dot, underscore, or dash).
+                </p>
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <label className="text-sm font-bold text-slate-800">
+                    New Password{" "}
+                    <span className="font-normal text-slate-400">
+                      (optional)
+                    </span>
+                  </label>
+                  <div className="relative">
+                    <input
+                      type={showNewPw ? "text" : "password"}
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      placeholder="Leave blank to keep same"
+                      minLength={4}
+                      className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 pr-11 text-sm outline-none focus:border-amber-400 focus:bg-white"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowNewPw((v) => !v)}
+                      aria-label="Toggle new password visibility"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 rounded-lg p-1 text-slate-400 hover:text-slate-700"
+                    >
+                      {showNewPw ? (
+                        <EyeOff className="h-4 w-4" />
+                      ) : (
+                        <Eye className="h-4 w-4" />
+                      )}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="text-sm font-bold text-slate-800">
+                    Confirm New Password
+                  </label>
+                  <input
+                    type={showNewPw ? "text" : "password"}
+                    value={confirmNewPassword}
+                    onChange={(e) => setConfirmNewPassword(e.target.value)}
+                    placeholder="Re-enter new password"
+                    disabled={!newPassword}
+                    className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm outline-none focus:border-amber-400 focus:bg-white disabled:opacity-50"
+                  />
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={savingCreds}
+                className="inline-flex items-center justify-center gap-2 rounded-2xl bg-amber-600 px-6 py-3 text-sm font-extrabold text-white hover:bg-amber-700 disabled:opacity-60"
+              >
+                {savingCreds ? (
+                  <>
+                    <DotsLoader light />
+                    <span>Updating Login...</span>
+                  </>
+                ) : (
+                  <>
+                    <KeyRound className="h-4 w-4" />
+                    Update Username &amp; Password
+                  </>
+                )}
+              </button>
+            </form>
+          </div>
         )}
       </main>
     </div>
