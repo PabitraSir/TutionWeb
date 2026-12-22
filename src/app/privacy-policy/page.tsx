@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { siteConfig } from "@/lib/site-config";
@@ -68,6 +69,16 @@ export default function PrivacyPolicyPage() {
               <strong>{siteConfig.whatsappDisplay}</strong>.
             </p>
           </section>
+
+          <div className="pt-4 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-400">
+            <span>Platform compliance &amp; security notice</span>
+            <Link
+              href="/developer"
+              className="hover:text-indigo-600 transition-colors"
+            >
+              Developer Info
+            </Link>
+          </div>
         </div>
       </main>
       <Footer />
