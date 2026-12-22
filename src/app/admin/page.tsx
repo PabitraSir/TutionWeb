@@ -16,7 +16,6 @@ import {
   BellRing,
   CheckCircle2,
   AlertTriangle,
-  Sparkles,
   Megaphone,
   Upload,
   MessageSquare,
@@ -363,7 +362,7 @@ export default function AdminDashboardPage() {
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-bold text-amber-300">
-                    <Sparkles className="h-3.5 w-3.5" />
+                    <GraduationCap className="h-3.5 w-3.5" />
                     Welcome, {teacherName}
                   </span>
                   <h1 className="mt-2 text-2xl sm:text-3xl font-extrabold">

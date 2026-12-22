@@ -8,7 +8,6 @@ import {
   ClipboardCheck,
   Award,
   BellRing,
-  Sparkles,
   ArrowRight,
   MessageCircle,
   UserPlus,
@@ -134,7 +133,7 @@ export default function HomePage() {
                   variants={fadeUp}
                   className="inline-flex items-center gap-2 rounded-full border border-indigo-200 bg-white px-4 py-1.5 text-xs font-bold text-indigo-700 shadow-xs"
                 >
-                  <Sparkles className="h-3.5 w-3.5 text-amber-500" />
+                  <GraduationCap className="h-3.5 w-3.5 text-indigo-600" />
                   Class 6 to 12 • Science, Arts &amp; Commerce
                 </motion.div>
 

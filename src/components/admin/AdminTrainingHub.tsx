@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { GraduationCap, CheckCircle2, Languages, Sparkles } from "lucide-react";
+import { GraduationCap, CheckCircle2, Languages } from "lucide-react";
 import { ADMIN_TRAINING_SECTIONS } from "@/lib/admin-training-data";
 
 export function AdminTrainingHub() {
@@ -13,7 +13,7 @@ export function AdminTrainingHub() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-2">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-400/20 border border-amber-300/30 px-3 py-1 text-xs font-bold text-amber-200">
-              <Sparkles className="h-3.5 w-3.5" />
+              <GraduationCap className="h-3.5 w-3.5" />
               Academic Coach Training Guide (Assamese &amp; English)
             </span>
             <h2 className="text-2xl font-extrabold">

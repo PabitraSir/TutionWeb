@@ -18,7 +18,7 @@ import {
   Link2,
   CheckCircle2,
   Clock,
-  Sparkles,
+  GraduationCap,
   Megaphone,
   Pin,
   Users,
@@ -498,7 +498,7 @@ function StudentDashboardContent() {
             </div>
             <div>
               <div className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-0.5 text-xs font-bold text-amber-200">
-                <Sparkles className="h-3 w-3" />
+                <GraduationCap className="h-3.5 w-3.5" />
                 Class {user.classLevel}
                 {user.stream ? ` • ${user.stream}` : ""}
               </div>

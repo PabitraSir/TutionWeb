@@ -7,7 +7,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   Camera,
   Check,
-  Sparkles,
+  GraduationCap,
   UserPlus,
   Phone,
   User,
@@ -111,7 +111,7 @@ export default function StudentRegisterPage() {
             className="mb-6 rounded-3xl border border-amber-200 bg-gradient-to-br from-amber-50 via-white to-indigo-50 p-5 sm:p-6 shadow-sm"
           >
             <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-indigo-700 mb-2">
-              <Sparkles className="h-4 w-4 text-amber-500" />
+              <GraduationCap className="h-4 w-4 text-indigo-600" />
               Message from Your Academic Coach
             </div>
             <h1 className="text-lg sm:text-xl font-extrabold text-slate-900">

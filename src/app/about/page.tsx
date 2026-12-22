@@ -1,7 +1,7 @@
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { siteConfig } from "@/lib/site-config";
-import { BookOpenCheck, HeartHandshake, Users, Sparkles } from "lucide-react";
+import { BookOpenCheck, HeartHandshake, Users } from "lucide-react";
 
 export default function AboutPage() {
   return (
@@ -11,7 +11,7 @@ export default function AboutPage() {
         <div className="mx-auto max-w-4xl space-y-8">
           <div className="rounded-3xl border border-slate-200 bg-white p-8 shadow-sm">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 px-3 py-1 text-xs font-bold text-indigo-700">
-              <Sparkles className="h-3.5 w-3.5" />
+              <BookOpenCheck className="h-3.5 w-3.5" />
               About Us
             </span>
             <h1 className="mt-3 text-3xl font-extrabold text-slate-900">

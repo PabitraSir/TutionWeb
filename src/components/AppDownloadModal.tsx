@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Download, Smartphone, X, CheckCircle2, Sparkles } from "lucide-react";
+import { Download, Smartphone, X, CheckCircle2 } from "lucide-react";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -124,7 +124,7 @@ export function AppDownloadButton({
 
               <div className="rounded-2xl border border-indigo-200 bg-indigo-50/70 p-4 space-y-3">
                 <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-indigo-700">
-                  <Sparkles className="h-3.5 w-3.5" />
+                  <Smartphone className="h-3.5 w-3.5" />
                   1-Tap Instant Mobile App (No Storage Needed)
                 </div>
                 {installed ? (

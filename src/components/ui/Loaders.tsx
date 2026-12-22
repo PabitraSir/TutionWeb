@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { GraduationCap, Sparkles } from "lucide-react";
+import { GraduationCap } from "lucide-react";
 
 const DEFAULT_TIPS = [
   "Preparing your digital classroom...",
@@ -65,13 +65,6 @@ export function ClassroomLoader({
             } text-white`}
           >
             <GraduationCap className="h-9 w-9" />
-            <motion.span
-              animate={{ rotate: [0, 15, -10, 0], scale: [1, 1.15, 1] }}
-              transition={{ duration: 2.5, repeat: Infinity }}
-              className="absolute -right-1.5 -top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-amber-400 text-slate-900 shadow-sm"
-            >
-              <Sparkles className="h-3.5 w-3.5" />
-            </motion.span>
           </motion.div>
         </div>
 
