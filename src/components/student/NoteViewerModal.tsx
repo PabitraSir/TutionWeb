@@ -11,6 +11,7 @@ import {
   BookOpen,
 } from "lucide-react";
 import { getYouTubeEmbedUrl } from "@/lib/constants";
+import { RichNoteRenderer } from "@/components/student/RichNoteRenderer";
 
 export interface NoteItem {
   id: string;
@@ -95,14 +96,12 @@ export function NoteViewerModal({
           )}
 
           {note.contentText && (
-            <div className="rounded-2xl border border-slate-200 bg-slate-50 p-5">
-              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-indigo-600 mb-2">
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-indigo-600 mb-3 border-b border-slate-100 pb-2">
                 <BookOpen className="h-4 w-4" />
                 Written Note
               </div>
-              <div className="whitespace-pre-wrap text-sm sm:text-base leading-relaxed text-slate-800">
-                {note.contentText}
-              </div>
+              <RichNoteRenderer content={note.contentText} />
             </div>
           )}
 

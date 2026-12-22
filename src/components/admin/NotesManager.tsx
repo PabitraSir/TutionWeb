@@ -11,11 +11,16 @@ import {
   CheckCircle2,
   AlertCircle,
   MessageCircle,
+  Eye,
 } from "lucide-react";
 import { ClassSubjectPicker } from "@/components/admin/ClassSubjectPicker";
+import { RichNoteEditor } from "@/components/admin/RichNoteEditor";
 import { NOTE_TYPES, buildWhatsAppShareUrl } from "@/lib/constants";
 import { compressImageFile } from "@/lib/image-utils";
-import type { NoteItem } from "@/components/student/NoteViewerModal";
+import {
+  NoteViewerModal,
+  type NoteItem,
+} from "@/components/student/NoteViewerModal";
 
 interface McqDraft {
   question: string;
@@ -47,6 +52,7 @@ export function NotesManager({
       explanation: "",
     },
   ]);
+  const [previewNote, setPreviewNote] = useState<NoteItem | null>(null);
 
   const [classes, setClasses] = useState<number[]>([]);
   const [streams, setStreams] = useState<string[]>([]);
@@ -280,16 +286,17 @@ export function NotesManager({
           noteType === "image" ||
           noteType === "audio" ||
           noteType === "video") && (
-          <div className="space-y-3">
+          <div className="space-y-2.5">
             <label className="block text-sm font-bold text-slate-800">
-              Written Note / Explanation
+              Written Note / Explanation (MS Word Format + Math / Physics / Chemistry)
             </label>
-            <textarea
-              rows={noteType === "text" ? 6 : 3}
+            <RichNoteEditor
               value={contentText}
-              onChange={(e) => setContentText(e.target.value)}
-              placeholder="Write easy-to-understand notes here..."
-              className="w-full rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm focus:border-indigo-500 focus:bg-white focus:outline-none"
+              onChange={setContentText}
+              selectedSubjects={[...subjects, ...customSubjects]}
+              minHeightClass={
+                noteType === "text" ? "min-h-[240px]" : "min-h-[140px]"
+              }
             />
           </div>
         )}
@@ -509,19 +516,34 @@ export function NotesManager({
                     )}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => handleDeleteNote(n.id)}
-                  className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
-                  title="Delete note"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setPreviewNote(n)}
+                    className="rounded-lg p-1.5 text-slate-500 hover:bg-indigo-50 hover:text-indigo-600"
+                    title="Preview note"
+                  >
+                    <Eye className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteNote(n.id)}
+                    className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                    title="Delete note"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
               </div>
             ))}
           </div>
         )}
       </div>
+
+      <NoteViewerModal
+        note={previewNote}
+        onClose={() => setPreviewNote(null)}
+      />
     </div>
   );
 }
