@@ -12,8 +12,6 @@ import {
   GraduationCap,
   Settings,
   LogOut,
-  Database,
-  BellRing,
   CheckCircle2,
   AlertTriangle,
   Megaphone,
@@ -66,10 +64,6 @@ export default function AdminDashboardPage() {
   const [tests, setTests] = useState<AdminTest[]>([]);
   const [notices, setNotices] = useState<NoticeItem[]>([]);
   const [students, setStudents] = useState<RegisteredStudent[]>([]);
-  const [health, setHealth] = useState<{
-    dbConnected: boolean;
-    webPushConfigured: boolean;
-  }>({ dbConnected: true, webPushConfigured: false });
 
   // Site, AdSense & APK Settings
   const [siteName, setSiteName] = useState(siteConfig.name);
@@ -106,26 +100,24 @@ export default function AdminDashboardPage() {
         return;
       }
 
-      const [nRes, aRes, tRes, notRes, sRes, hRes, setRes, credRes] =
+      const [nRes, aRes, tRes, notRes, sRes, setRes, credRes] =
         await Promise.all([
           fetch("/api/notes"),
           fetch("/api/assignments"),
           fetch("/api/tests"),
           fetch("/api/notices"),
           fetch("/api/students"),
-          fetch("/api/health"),
           fetch("/api/settings"),
           fetch("/api/auth/admin-credentials"),
         ]);
 
-      const [nData, aData, tData, notData, sData, hData, setData, credData] =
+      const [nData, aData, tData, notData, sData, setData, credData] =
         await Promise.all([
           nRes.json(),
           aRes.json(),
           tRes.json(),
           notRes.json(),
           sRes.json(),
-          hRes.json(),
           setRes.json(),
           credRes.json(),
         ]);
@@ -135,10 +127,6 @@ export default function AdminDashboardPage() {
       setTests(tData.tests || []);
       setNotices(notData.notices || []);
       setStudents(sData.students || []);
-      setHealth({
-        dbConnected: Boolean(hData.dbConnected),
-        webPushConfigured: Boolean(hData.webPushConfigured),
-      });
 
       if (setData?.settings) {
         setSiteName(setData.settings.siteName || siteConfig.name);
@@ -455,49 +443,6 @@ export default function AdminDashboardPage() {
                   Notice Board Posts
                 </p>
               </button>
-            </div>
-
-            {/* System Health Status */}
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="rounded-2xl border border-slate-200 bg-white p-4 flex items-center gap-3">
-                <Database
-                  className={`h-6 w-6 ${
-                    health.dbConnected ? "text-emerald-600" : "text-rose-600"
-                  }`}
-                />
-                <div>
-                  <p className="text-sm font-extrabold text-slate-900">
-                    MongoDB Database:{" "}
-                    {health.dbConnected ? "Connected" : "Not Connected"}
-                  </p>
-                  <p className="text-xs text-slate-500">
-                    {health.dbConnected
-                      ? "All student data, notes, and files save securely in MongoDB."
-                      : "Set MONGODB_URI in .env.local or Vercel Environment Variables."}
-                  </p>
-                </div>
-              </div>
-
-              <div className="rounded-2xl border border-slate-200 bg-white p-4 flex items-center gap-3">
-                {health.webPushConfigured ? (
-                  <BellRing className="h-6 w-6 text-emerald-600" />
-                ) : (
-                  <AlertTriangle className="h-6 w-6 text-amber-500" />
-                )}
-                <div>
-                  <p className="text-sm font-extrabold text-slate-900">
-                    Mobile Push Alerts:{" "}
-                    {health.webPushConfigured
-                      ? "VAPID Push Active"
-                      : "In-App Alerts Active (Optional VAPID Pending)"}
-                  </p>
-                  <p className="text-xs text-slate-500">
-                    {health.webPushConfigured
-                      ? "Students receive OS-level mobile push alerts on upload."
-                      : "Add VAPID keys in .env to also send background mobile lock-screen alerts."}
-                  </p>
-                </div>
-              </div>
             </div>
           </motion.div>
         )}
