@@ -28,6 +28,7 @@ import { BrandLogo } from "@/components/BrandLogo";
 import { PushPermissionBanner } from "@/components/PushPermissionBanner";
 import { AdBanner } from "@/components/AdBanner";
 import { AppDownloadButton } from "@/components/AppDownloadModal";
+import { FeedbackPopup } from "@/components/FeedbackPopup";
 import { ClassroomLoader } from "@/components/ui/Loaders";
 import {
   NoteViewerModal,
@@ -984,6 +985,12 @@ function StudentDashboardContent() {
         test={activeTest}
         onClose={() => setActiveTest(null)}
         onCompleted={loadAll}
+      />
+      <FeedbackPopup
+        role="student"
+        userId={user.userId}
+        userName={user.name}
+        enabled={!isPreview}
       />
     </div>
   );

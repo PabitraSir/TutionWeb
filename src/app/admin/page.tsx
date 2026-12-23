@@ -23,6 +23,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { BrandLogo } from "@/components/BrandLogo";
+import { FeedbackPopup } from "@/components/FeedbackPopup";
 import { DiscussionRoom } from "@/components/DiscussionRoom";
 import { ClassroomLoader, DotsLoader } from "@/components/ui/Loaders";
 import { NotesManager } from "@/components/admin/NotesManager";
@@ -759,6 +760,11 @@ export default function AdminDashboardPage() {
           </div>
         )}
       </main>
+      <FeedbackPopup
+        role="admin"
+        userId="admin-sir"
+        userName={teacherName}
+      />
     </div>
   );
 }
